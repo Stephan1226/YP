@@ -12,7 +12,7 @@ DESTINATION = (Path(__file__).resolve().parents[1] / "Sources" / "PokeTokenBar"
 
 
 def main():
-    with urlopen(Request(CATALOG, headers={"User-Agent": "PokeTokenBar"}), timeout=30) as response:
+    with urlopen(Request(CATALOG, headers={"User-Agent": "YP"}), timeout=30) as response:
         catalog = json.load(response)
     with urlopen(LICENSE, timeout=30) as response:
         license_text = response.read().decode().strip()

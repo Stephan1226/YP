@@ -9,7 +9,7 @@ actor ModelPricingRefresh {
     private static let failureBackoff: TimeInterval = 60 * 60
     private static let defaultURL = URL(string: "https://models.dev/api.json")!
     private static let defaultFileURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("PokeTokenBar/model-pricing-catalog.json")
+        .appendingPathComponent(AppBrand.stateFolderName).appendingPathComponent("model-pricing-catalog.json")
 
     typealias Fetch = @Sendable (URL) async throws -> Data
     private struct Cache: Codable {
@@ -123,7 +123,7 @@ actor ModelPricingRefresh {
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.httpMethod = "GET"
-        request.setValue("PokeTokenBar", forHTTPHeaderField: "User-Agent")
+        request.setValue(AppBrand.name, forHTTPHeaderField: "User-Agent")
         request.httpShouldHandleCookies = false
         let (bytes, response) = try await session.bytes(for: request)
         guard let response = response as? HTTPURLResponse, response.statusCode == 200,
