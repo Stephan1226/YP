@@ -1066,14 +1066,14 @@ struct L {
     var reportProblem: String { t("문제점 알리기", "Report a problem", "問題を報告", "Reportar un problema", "Signaler un problème", "Relatar um problema", "Problem melden", "Сообщить о сбое") }
     var showLogFile: String { t("로그 파일 보기", "Show log file", "ログファイルを表示", "Mostrar archivo de registro", "Afficher le fichier journal", "Mostrar arquivo de log", "Protokolldatei anzeigen", "Показать файл журнала") }
     var reportAttachHint: String {
-        t("GitHub 이슈에 로그 파일을 끌어다 첨부해 주시면 원인 파악에 큰 도움이 돼요.",
-          "Dragging the log file into the GitHub issue helps a lot with diagnosis.",
-          "GitHub の Issue にログファイルをドラッグして添付していただくと原因の特定に役立ちます。",
-          "Arrastrar el archivo de registro al issue de GitHub ayuda mucho a diagnosticar el problema.",
-          "Glisser le fichier journal dans l'issue GitHub aide beaucoup au diagnostic.",
-          "Arrastar o arquivo de log para a issue no GitHub ajuda muito no diagnóstico.",
-          "Wenn du die Protokolldatei in das GitHub-Issue ziehst, hilft das sehr bei der Fehlersuche.",
-          "Перетащите файл журнала в issue на GitHub — это очень помогает в диагностике.")
+        t("로그 파일을 이슈에 끌어다 첨부해 주시면 큰 도움이 돼요. 이슈는 공개되니 사용자 이름 같은 개인 정보는 먼저 지워주세요.",
+          "Dragging the log file into the issue helps a lot. Issues are public, so remove personal details such as your user name first.",
+          "ログファイルを Issue にドラッグして添付していただくと助かります。Issue は公開されるため、ユーザー名などの個人情報は先に削除してください。",
+          "Arrastrar el archivo de registro al issue ayuda mucho. Los issues son públicos: elimina antes datos personales como tu nombre de usuario.",
+          "Glisser le fichier journal dans l'issue aide beaucoup. Les issues sont publiques : retire d'abord les informations personnelles comme ton nom d'utilisateur.",
+          "Arrastar o arquivo de log para a issue ajuda muito. Issues são públicas, então remova antes dados pessoais como seu nome de usuário.",
+          "Die Protokolldatei ins Issue zu ziehen hilft sehr. Issues sind öffentlich – entferne vorher persönliche Angaben wie deinen Benutzernamen.",
+          "Перетащите файл журнала в issue — это очень помогает. Issue публичны, поэтому сначала удалите личные данные, например имя пользователя.")
     }
     func reportIssueFallback(_ url: String) -> String {
         t("브라우저를 열 수 없어요. \(url) 에서 직접 이슈를 남겨주세요.",
