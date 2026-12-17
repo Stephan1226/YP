@@ -36,7 +36,7 @@ final class UpdateChecker {
     /// cooldown stamp is gone (a failed check no longer blocks the next attempt).
     private var checkInFlight = false
 
-    static let skippedVersionKey = "skippedUpdateVersion"
+    nonisolated static let skippedVersionKey = "skippedUpdateVersion"
 
     init(currentVersion: String? = nil, clock: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard,
          fetchLatest: (() async -> LatestRelease?)? = nil) {

@@ -9,6 +9,9 @@ enum UpstreamMigration {
     /// Older folders first-match-wins: PokeTokenBar itself was once named TokenMac.
     static let legacyStateFolderNames = [AppBrand.Upstream.stateFolderName, "TokenMac"]
     static let defaultsImportedKey = "importedUpstreamDefaults"
+    /// Upstream keys that must not carry over. A version the user skipped upstream says nothing about
+    /// YP's releases, which share the numbering space.
+    static let excludedDefaultsKeys: Set<String> = [UpdateChecker.skippedVersionKey]
 
     /// Copies the newest legacy state folder into `<base>/YP` when YP has no state yet.
     /// Returns the folder that was copied, if any.
@@ -27,8 +30,10 @@ enum UpstreamMigration {
                 try fm.copyItem(at: source, to: target)
                 return source
             } catch {
-                // A partial copy would hide the legacy state from the next attempt.
+                // Remove a partial copy so YP starts clean instead of half-migrated. The stores create a
+                // fresh YP folder later in this launch, so the import is not retried: keep the reason.
                 try? fm.removeItem(at: target)
+                AppLog.write("migration: copying \(name) failed: \(error.localizedDescription)")
                 return nil
             }
         }
@@ -43,7 +48,8 @@ enum UpstreamMigration {
         defaults.set(true, forKey: defaultsImportedKey)
         guard let upstream else { return 0 }
         var imported = 0
-        for (key, value) in upstream where defaults.object(forKey: key) == nil {
+        for (key, value) in upstream
+        where defaults.object(forKey: key) == nil && !excludedDefaultsKeys.contains(key) {
             defaults.set(value, forKey: key)
             imported += 1
         }

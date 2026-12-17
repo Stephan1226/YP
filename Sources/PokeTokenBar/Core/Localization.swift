@@ -1066,24 +1066,24 @@ struct L {
     var reportProblem: String { t("문제점 알리기", "Report a problem", "問題を報告", "Reportar un problema", "Signaler un problème", "Relatar um problema", "Problem melden", "Сообщить о сбое") }
     var showLogFile: String { t("로그 파일 보기", "Show log file", "ログファイルを表示", "Mostrar archivo de registro", "Afficher le fichier journal", "Mostrar arquivo de log", "Protokolldatei anzeigen", "Показать файл журнала") }
     var reportAttachHint: String {
-        t("메일에 로그 파일을 첨부해 주시면 원인 파악에 큰 도움이 돼요.",
-          "Attaching the log file to the email helps a lot with diagnosis.",
-          "メールにログファイルを添付していただくと原因の特定に役立ちます。",
-          "Adjuntar el archivo de registro al correo ayuda mucho a diagnosticar el problema.",
-          "Joindre le fichier journal au mail aide beaucoup au diagnostic.",
-          "Anexar o arquivo de log ao e-mail ajuda muito no diagnóstico.",
-          "Wenn du die Protokolldatei an die E-Mail anhängst, hilft das sehr bei der Fehlersuche.",
-          "Файл журнала, приложенный к письму, очень помогает в диагностике.")
+        t("GitHub 이슈에 로그 파일을 끌어다 첨부해 주시면 원인 파악에 큰 도움이 돼요.",
+          "Dragging the log file into the GitHub issue helps a lot with diagnosis.",
+          "GitHub の Issue にログファイルをドラッグして添付していただくと原因の特定に役立ちます。",
+          "Arrastrar el archivo de registro al issue de GitHub ayuda mucho a diagnosticar el problema.",
+          "Glisser le fichier journal dans l'issue GitHub aide beaucoup au diagnostic.",
+          "Arrastar o arquivo de log para a issue no GitHub ajuda muito no diagnóstico.",
+          "Wenn du die Protokolldatei in das GitHub-Issue ziehst, hilft das sehr bei der Fehlersuche.",
+          "Перетащите файл журнала в issue на GitHub — это очень помогает в диагностике.")
     }
-    func reportMailFallback(_ address: String) -> String {
-        t("메일 앱을 열 수 없어요. \(address) 로 직접 보내주세요.",
-          "Couldn't open a mail app. Please email \(address) directly.",
-          "メールアプリを開けません。\(address) 宛に直接お送りください。",
-          "No se pudo abrir una app de correo. Escribe directamente a \(address).",
-          "Impossible d'ouvrir une app de messagerie. Écris directement à \(address).",
-          "Não foi possível abrir um app de e-mail. Escreva diretamente para \(address).",
-          "Es konnte keine Mail-App geöffnet werden. Schreib bitte direkt an \(address).",
-          "Не удалось открыть почтовое приложение. Напишите напрямую на \(address).")
+    func reportIssueFallback(_ url: String) -> String {
+        t("브라우저를 열 수 없어요. \(url) 에서 직접 이슈를 남겨주세요.",
+          "Couldn't open a browser. Please open an issue at \(url).",
+          "ブラウザを開けません。\(url) で直接 Issue を作成してください。",
+          "No se pudo abrir el navegador. Abre un issue en \(url).",
+          "Impossible d'ouvrir un navigateur. Ouvre une issue sur \(url).",
+          "Não foi possível abrir o navegador. Abra uma issue em \(url).",
+          "Es konnte kein Browser geöffnet werden. Bitte erstelle ein Issue unter \(url).",
+          "Не удалось открыть браузер. Создайте issue по адресу \(url).")
     }
     func reportMailSubject(_ version: String) -> String {
         t("[YP] 문제 리포트 (v\(version))",

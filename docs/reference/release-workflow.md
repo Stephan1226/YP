@@ -61,4 +61,4 @@ GitHub Release → cask → Pages를 순서대로 수행한다. 빌드 단계에
 
 ## 3. 검증
 
-완료 후 `brew upgrade --cask poke-token-bar` 로 실제 업그레이드 동작을 확인한다.
+완료 후 `brew upgrade --cask yp` 로 실제 업그레이드 동작을 확인한다.

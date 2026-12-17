@@ -12,7 +12,8 @@ extension SMAppService: LoginItemService {}
 
 @MainActor
 struct LoginItem {
-    private static let legacyLabel = "io.github.chattymin.poketokenbar.login"
+    // YP-scoped: sharing the upstream label would let YP read or unregister PokeTokenBar's own agent.
+    private static let legacyLabel = "\(AppBrand.bundleID).login"
 
     let mainApp: any LoginItemService
     let legacyAgent: any LoginItemService

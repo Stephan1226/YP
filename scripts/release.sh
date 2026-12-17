@@ -32,6 +32,11 @@ doc_check() {
     echo "     → 랜딩(gh-pages)을 먼저 게시하세요."
     return 2
   fi
+  # 포크 전 식별자가 사용자 문서에 남으면 설치·훅 안내가 원본 앱을 가리킨다(에이전트 훅이 원본 앱을 깨우는 등).
+  if grep -nE "poketokenbar://|PokeTokenBar\.app|poke-token-bar|chattymin/tap|pgrep -xq PokeTokenBar" README*.md 2>/dev/null; then
+    echo "  ✗ README 에 포크 전(PokeTokenBar) 설치·훅 식별자가 남아 있습니다 — YP 식별자(ypbooster://, YP.app, yp cask)로 갱신하세요."
+    return 2
+  fi
   # 정적 버전 하드코딩(릴리스마다 수동 갱신 필요 → 동적 배지 권장)
   if grep -rnE "img.shields.io/badge/release-v[0-9]" README*.md 2>/dev/null; then
     echo "  ⚠ README 에 정적 버전 배지가 있습니다(동적 github/v/release 배지 권장)."; warn=1

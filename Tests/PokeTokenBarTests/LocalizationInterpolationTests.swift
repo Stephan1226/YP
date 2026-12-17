@@ -85,8 +85,8 @@ final class LocalizationInterpolationTests: XCTestCase {
             expect(lang, "restoreDoneMessage", l.restoreDoneMessage(dex: 4242, tokens: a), "4242", a)
             expect(lang, "snapshotDexAndTokens", l.snapshotDexAndTokens(dex: 4242, tokens: a), "4242", a)
 
-            // Mail report / 메일 리포트
-            expect(lang, "reportMailFallback", l.reportMailFallback(a), a)
+            // Problem report (GitHub issue) / 문제 리포트(GitHub 이슈)
+            expect(lang, "reportIssueFallback", l.reportIssueFallback(a), a)
             expect(lang, "reportMailSubject", l.reportMailSubject(a), a)
             expect(lang, "reportMailBody", l.reportMailBody(version: a, os: b), a, b)
 

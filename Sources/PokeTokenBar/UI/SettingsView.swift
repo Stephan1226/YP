@@ -954,7 +954,7 @@ struct SettingsView: View {
                 }
             }
             if reportFailed {
-                Text(l.reportMailFallback(SupportMail.address))
+                Text(l.reportIssueFallback(SupportMail.newIssueURL))
                     .font(.caption2).foregroundStyle(.orange).textSelection(.enabled)
                     .padding(.horizontal, 12).padding(.bottom, 6)
             }
@@ -1035,14 +1035,14 @@ struct SettingsView: View {
 
     // MARK: 동작
 
-    /// 문제점 알리기 — 진단 정보(버전·macOS)가 채워진 리포트 메일을 기본 메일 앱으로 연다.
-    /// 메일 앱이 없거나 열기에 실패하면 수신 주소를 안내(복사 가능)한다.
+    /// 문제점 알리기 — 진단 정보(버전·macOS)가 채워진 YP 새 이슈 페이지를 브라우저로 연다.
+    /// 열기에 실패하면 이슈 주소를 안내(복사 가능)한다.
     private func reportProblem() {
         let subject = l.reportMailSubject(Self.appVersion)
         let body = l.reportMailBody(
             version: Self.appVersion,
             os: ProcessInfo.processInfo.operatingSystemVersionString)
-        guard let url = SupportMail.mailtoURL(subject: subject, body: body),
+        guard let url = SupportMail.issueURL(title: subject, body: body),
               NSWorkspace.shared.open(url) else {
             reportFailed = true
             return

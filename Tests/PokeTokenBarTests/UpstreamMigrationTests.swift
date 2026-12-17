@@ -65,6 +65,18 @@ final class UpstreamMigrationTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: base.appendingPathComponent("YP").path))
     }
 
+    func testFailedCopyLeavesNoPartialYPFolderAndKeepsTheSource() throws {
+        try makeFolder("PokeTokenBar", contents: "upstream")
+        let locked = base.appendingPathComponent("PokeTokenBar").appendingPathComponent("locked.json")
+        try "secret".write(to: locked, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: locked.path) }
+
+        XCTAssertNil(UpstreamMigration.copyStateFolderIfNeeded(applicationSupport: base, fileManager: fm))
+        XCTAssertFalse(fm.fileExists(atPath: base.appendingPathComponent("YP").path), "no half-migrated YP folder")
+        XCTAssertEqual(read("PokeTokenBar"), "upstream")
+    }
+
     // MARK: Preferences
 
     private func makeDefaults() -> UserDefaults {
@@ -81,6 +93,14 @@ final class UpstreamMigrationTests: XCTestCase {
         XCTAssertEqual(count, 1)
         XCTAssertEqual(defaults.string(forKey: "language"), "ko")
         XCTAssertEqual(defaults.object(forKey: "companionNotifications") as? Bool, false)
+    }
+
+    func testSkippedUpstreamUpdateVersionIsNotImported() {
+        let defaults = makeDefaults()
+        UpstreamMigration.importDefaultsIfNeeded(
+            into: defaults, upstream: [UpdateChecker.skippedVersionKey: "3.0.0", "language": "en"])
+        XCTAssertNil(defaults.object(forKey: UpdateChecker.skippedVersionKey))
+        XCTAssertEqual(defaults.string(forKey: "language"), "en")
     }
 
     func testImportRunsOnlyOnce() {
