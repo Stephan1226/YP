@@ -44,9 +44,13 @@ LOGIC_CORE=(
 echo "▶ swift test (--enable-code-coverage)"
 swift test --enable-code-coverage
 
-PROF=$(find .build -name 'default.profdata' | head -1)
+# 산출물 위치·이름은 툴체인마다 다르다 — CLT 는 .build/<triple>/debug/PokeTokenBarPackageTests.xctest,
+# Xcode 툴체인은 .build/out/Products/Debug/PokeTokenBarTests.xctest. 이름·경로를 하드코딩하지 말고
+# SwiftPM 이 알려주는 이번 빌드의 위치에서 찾는다(.build 전체 find 는 다른 레이아웃의 낡은 profdata 를 집는다).
+PROF="$(dirname "$(swift test --show-codecov-path)")/default.profdata"
 # dSYM 안에도 같은 이름의 DWARF 바이너리가 있어 head -1 이 그걸 집으면 llvm-cov 가 실패한다 → 제외.
-BIN=$(find .build -name 'PokeTokenBarPackageTests' -type f ! -path '*.dSYM/*' | head -1)
+BIN=$(find "$(swift build --show-bin-path)" -maxdepth 4 -path '*.xctest/Contents/MacOS/*' -type f ! -path '*.dSYM/*' | head -1)
+[[ -f "$PROF" ]] || PROF=""
 if [[ -z "$PROF" || -z "$BIN" ]]; then
   echo "✗ 커버리지 산출물(profdata/binary)을 찾지 못했습니다." >&2
   exit 1
