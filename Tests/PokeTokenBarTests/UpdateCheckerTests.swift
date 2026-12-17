@@ -225,7 +225,7 @@ final class UpdateCheckerTests: XCTestCase {
     }
 
     func testDetachedUpgradeReopensAppEvenWhenLegacyJobCanBeSubmitted() throws {
-        let bundlePath = "/fake directory/PokeTokenBar.app"
+        let bundlePath = "/fake directory/YP.app"
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
