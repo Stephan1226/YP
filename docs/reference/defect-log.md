@@ -886,6 +886,15 @@ read_when:
 
 ## 표시·UI
 
+- **"그날 쓴 것"을 기간 합계 필터로 고르지 마라.** 날짜 카드(#8)가 provider 행을 `DailyTrendStack.ordered` 로
+  골랐는데, 이 함수는 *시리즈 합계*가 0 인 provider 를 버린다. 막대 창(기본 14일) 내내 쉰 provider 는 창 밖의 그
+  날 사용했어도 행이 사라졌다. 첫 수정은 창 시리즈에 없는 provider 만 월 시리즈에서 보충해, 창 시리즈가 0 인
+  provider 는 여전히 빠졌다(재리뷰에서 다시 block).
+  **왜 못 걸렀나:** 두 번 모두 테스트 픽스처의 provider 가 매일 사용량이 있어 "창 합계 0" 분기를 밟지 않았다.
+  → 행은 *그날* 사용량으로 고르고(`DayDetail.make`), 정렬만 따로 한다. 회귀:
+  `testProviderIdleInTheWindowKeepsItsRowOnAnEarlierDay`(창에서 0, 그날 > 0), 패널 전달은
+  `testPanelForwardsMonthProvidersToTheCard`.
+
 - **Floating-pet features share one click route and one bubble reservation.** Agent activity (#457)
   and pet interactions (#466) both changed the controller, hosting callbacks and sprite composition.
   Keeping either side of their conflict alone discards egg prayers or agent acknowledgement, or

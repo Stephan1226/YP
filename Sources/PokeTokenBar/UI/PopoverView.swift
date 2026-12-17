@@ -52,11 +52,15 @@ final class PopoverNavigation {
     /// 설정을 열 때 고급 섹션을 펼친 채로 시작할지. 세션 키 행이 접힌 disclosure 안에 살아서,
     /// 그냥 설정만 열면 "만료됐다"를 보고 들어온 사용자가 고칠 입력란을 못 찾는다.
     var expandAdvancedOnOpen = false
+    /// The day clicked in the Home activity chart, whose record shows under it. Dropped when the
+    /// popover reopens, like the other screen state: the card is a look at one day, not a setting.
+    var selectedActivityDay: String?
 
     func reset() {
         showSettings = false
         expandAdvancedOnOpen = false
         showingRecap = false
+        selectedActivityDay = nil
         tab = .home
     }
 
@@ -235,6 +239,7 @@ struct PopoverView: View {
                           series: store.dailyTrendTotals,
                           heatmapSeries: store.monthDailyTotals,
                           providers: store.trendProviders,
+                          monthProviders: store.trendProviders(for: .month),
                           providerOrder: store.registeredProviderIDs,
                           history: store.dailyLedger,
                           showsCost: store.showsCost,
@@ -242,7 +247,8 @@ struct PopoverView: View {
                           hasAvailableHistory: store.hasDailyTrendHistory,
                           today: LocalUsageReader.todayKey(),
                           l: l,
-                          onCycle: { store.activityVisualization = store.activityVisualization.next })
+                          selectedDay: Binding(get: { nav.selectedActivityDay }, set: { nav.selectedActivityDay = $0 }),
+                          onSelect: { store.activityVisualization = $0 })
 
             // 연결된 서비스가 2개 이상이면 작은 탭으로 서비스별 상세를 넘나든다
             // (합계는 위에 유지 — 상세·한도만 탭 스코프).
@@ -1197,9 +1203,11 @@ struct MonthDailyTrend: View {
     /// 오늘의 `localDay` 키 — 강조할 막대를 뷰가 시계를 다시 읽어 고르지 않게 주입한다.
     let today: String
     let l: L
-    /// What sits at the caption's right end — the visualization switch dots (`PageDots`). A slot
+    /// What sits at the caption's right end — the visualization toggle (`VisualizationToggle`). A slot
     /// rather than a reference to `ActivityVisualization`, so visualizations do not know each other.
     var trailing = AnyView(EmptyView())
+    /// The clicked day (`ActivityPanel` shows its record). Nil: bars are not clickable.
+    var selectedDay: Binding<String?>? = nil
 
     var activeWindow: DailyTrendWindow {
         window?.wrappedValue ?? currentWindow
@@ -1412,21 +1420,27 @@ struct MonthDailyTrend: View {
                     let height = DailyTrendMetrics.barHeight(tokens: column.tokens, peak: peak)
                     let segments = DailyTrendStack.isStacked(stack) && !isEmptyDay
                         ? DailyTrendStack.segments(on: column.date, stack: stack, barHeight: height) : []
+                    let isSelected = selectedDay?.wrappedValue == column.date
+                    let isFocused = hovered == column.date || isSelected
                     Group {
                         if segments.isEmpty {
                             RoundedRectangle(cornerRadius: 1, style: .continuous)
                                 .fill(isToday ? Color.accentColor
-                                              : Color.secondary.opacity(hovered == column.date ? 0.8
+                                              : Color.secondary.opacity(isFocused ? 0.8
                                                                         : isEmptyDay ? 0.18 : 0.45))
                                 .frame(height: height)
                         } else {
                             stackedBar(segments, height: height, colors: colors,
-                                       highlighted: isToday || hovered == column.date)
+                                       highlighted: isToday || isFocused)
                         }
                     }
                         .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())   // 낮은 막대도 칼럼 전체가 호버 대상이 되게
+                        .contentShape(Rectangle())   // 낮은 막대도 칼럼 전체가 호버·클릭 대상이 되게
                         .onHover { inside in hovered = inside ? column.date : nil }
+                        .onTapGesture {
+                            guard let selectedDay else { return }
+                            selectedDay.wrappedValue = DaySelection.toggled(selectedDay.wrappedValue, clicked: column.date)
+                        }
                 }
             }
         }
@@ -1455,12 +1469,14 @@ struct MonthDailyTrend: View {
 
     /// 주말 칼럼에 짧은 밑줄. **전체 높이 음영으로 하면 안 된다** — 다크 배경에서 그 음영이
     /// 막대로 읽혀 주말이 큰 사용량인 것처럼 보인다(후보 B 를 렌더해서 확인하고 버렸다).
+    /// The clicked day's column gets an accent tick in the same row, so the open day stays marked
+    /// even while the pointer lights up another bar (the bar highlight itself is shared with hover).
     private func weekendTickRow(_ columns: [DailyTrendColumn]) -> some View {
         HStack(spacing: DailyTrendMetrics.spacing) {
             ForEach(columns) { column in
                 Rectangle()
-                    .fill(DailyTrendMetrics.showsWeekendTick(column)
-                          ? Color.secondary.opacity(0.5) : Color.clear)
+                    .fill(selectedDay?.wrappedValue == column.date ? Color.accentColor
+                          : DailyTrendMetrics.showsWeekendTick(column) ? Color.secondary.opacity(0.5) : Color.clear)
                     .frame(height: DailyTrendMetrics.tickHeight)
                     .frame(maxWidth: .infinity)
             }
