@@ -64,19 +64,21 @@ final class KeychainAutoPathTests: XCTestCase {
     }
 
     /// The guard behind the stub above: any test that forgets to stub must still not reach the
-    /// real Keychain. A UI-allowed Gemini query is exactly what prompted (and hung) real test runs.
+    /// real Keychain. The query is one the real Keychain rejects up front (`kSecMatchLimitAll` with
+    /// `kSecReturnData` → `errSecParam`, see defect-log #243) without touching any item, so the
+    /// test fails on every machine if the guard is removed — and can never raise a prompt itself.
     func testUnstubbedQueriesNeverReachTheRealKeychainInTests() {
         KeychainReader.copyMatchingForTesting = nil
         XCTAssertTrue(KeychainReader.isRunningTests)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "gemini",
-            kSecAttrAccount as String: "antigravity",
+            kSecAttrService as String: "ptb-keychain-guard-\(UUID().uuidString)",
             kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecMatchLimit as String: kSecMatchLimitAll,
         ]
         var item: CFTypeRef?
-        XCTAssertEqual(KeychainReader.copyMatching(query, &item), errSecItemNotFound)
+        XCTAssertEqual(KeychainReader.copyMatching(query, &item), errSecItemNotFound,
+                       "errSecParam (-50) means the query reached the real Keychain")
         XCTAssertNil(item)
     }
 
