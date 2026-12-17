@@ -31,11 +31,18 @@ enum KeychainReader {
 
     static func resetQueryCountForTesting() { queryCount = 0 }
 
+    /// XCTest is loaded only into the test runner, never into the shipped app.
+    static let isRunningTests = NSClassFromString("XCTestCase") != nil
+
     static func copyMatching(_ query: [String: Any], _ result: inout CFTypeRef?) -> OSStatus {
         queryCount += 1
         if let copyMatchingForTesting {
             return copyMatchingForTesting(query, &result)
         }
+        // Tests must never reach the developer's real login Keychain: a UI-allowed query shows a
+        // system prompt that blocks the whole run until someone answers it. Unstubbed test
+        // queries read as "not found" instead (defect-log: 테스트의 실제 키체인 접근).
+        if isRunningTests { return errSecItemNotFound }
         return SecItemCopyMatching(query as CFDictionary, &result)
     }
 }
