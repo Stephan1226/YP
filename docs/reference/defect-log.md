@@ -701,6 +701,13 @@ read_when:
   확인하는 단계가 없었다. `swift build --arch arm64 --arch x86_64` 는 xcbuild(Xcode)가 필요해 CLT 환경에서
   실패하므로, 아키텍처별 빌드 + `lipo -create` 로 합친다. 회귀 가드: `build-app.sh` 의 `lipo -verify_arch`
   와 release.sh 4/8 의 `lipo -verify_arch arm64 x86_64` 하드 게이트(릴리스는 `PTB_NATIVE_ARCH_ONLY` 금지).
+- **`--show-bin-path` 가 아키텍처별 경로라고 가정하지 마라.** Xcode 툴체인의 SwiftPM 은 `--arch arm64` 와
+  `--arch x86_64` 모두에 같은 `.build/out/Products/Release` 를 돌려줘, 두 번째 빌드가 첫 슬라이스를 덮어쓰고
+  `lipo -create` 가 `have the same architectures` 로 실패했다(2026-12-17, YP 첫 베타 전 e2e).
+  **왜 못 걸렀나:** 위 universal 수정은 CLT 환경(아키텍처별 bin 경로)에서만 검증됐고, Xcode 라이선스 동의 후
+  `xcode-select` 가 Xcode 로 바뀌자 경로 규칙이 달라졌다. → 각 슬라이스를 빌드 직후 `build/slices/<product>-<arch>`
+  로 복사하고 그 자리에서 `lipo -verify_arch <arch>` 로 확인한 뒤 합친다. 회귀 가드: 슬라이스별 verify 와 기존
+  최종 `-verify_arch`(덮어쓰기가 다시 생기면 빌드가 조용히 단일 아키텍처로 나가지 않고 실패한다).
 
 ## 자격증명·Keychain
 

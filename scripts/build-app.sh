@@ -21,11 +21,18 @@ if [[ "${PTB_NATIVE_ARCH_ONLY:-0}" == "1" ]]; then
     [[ "${PTB_REQUIRE_STABLE_SIGN:-0}" == "1" ]] && { echo "   ✗ 릴리스 빌드는 PTB_NATIVE_ARCH_ONLY 를 쓸 수 없다 (universal 필수)." >&2; exit 1; }
     ARCHS=("$(uname -m)")
 fi
+# Xcode 툴체인의 SwiftPM 은 --arch 와 무관하게 같은 bin 경로(.build/out/Products/Release)를 돌려줄 수 있다.
+# 그러면 다음 아키텍처 빌드가 앞 슬라이스를 덮어써 lipo 가 "same architectures" 로 실패하므로,
+# 각 슬라이스를 빌드 직후 아키텍처별 파일로 복사해 둔다.
+SLICE_DIR="build/slices"
+rm -rf "$SLICE_DIR"; mkdir -p "$SLICE_DIR"
 SLICES=()
 for arch in "${ARCHS[@]}"; do
     echo "==> swift build -c release --arch $arch"
     swift build -c release --arch "$arch"
-    SLICES+=("$(swift build -c release --arch "$arch" --show-bin-path)/$PRODUCT")
+    cp "$(swift build -c release --arch "$arch" --show-bin-path)/$PRODUCT" "$SLICE_DIR/$PRODUCT-$arch"
+    lipo "$SLICE_DIR/$PRODUCT-$arch" -verify_arch "$arch"
+    SLICES+=("$SLICE_DIR/$PRODUCT-$arch")
 done
 
 echo "==> $APP 조립"
