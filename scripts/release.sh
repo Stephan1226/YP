@@ -25,6 +25,13 @@ APP_NAME="YP"
 doc_check() {
   local warn=0
   echo "▶ 문서 일관성 검토"
+  # 설정 푸터의 Website 링크(AppBrand.websiteURL)와 8/8 Pages 재빌드는 GitHub Pages 가 있어야 의미가 있다.
+  # 8/8 은 `|| true` 라 Pages 가 없어도 조용히 지나가므로, 죽은 링크로 배포되지 않게 여기서 막는다.
+  if ! gh api "repos/$REPO/pages" >/dev/null 2>&1; then
+    echo "  ✗ $REPO 에 GitHub Pages 가 없습니다 — 앱 설정의 Website 링크가 404 가 됩니다."
+    echo "     → 랜딩(gh-pages)을 먼저 게시하세요."
+    return 2
+  fi
   # 정적 버전 하드코딩(릴리스마다 수동 갱신 필요 → 동적 배지 권장)
   if grep -rnE "img.shields.io/badge/release-v[0-9]" README*.md 2>/dev/null; then
     echo "  ⚠ README 에 정적 버전 배지가 있습니다(동적 github/v/release 배지 권장)."; warn=1
