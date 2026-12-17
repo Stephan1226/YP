@@ -41,15 +41,24 @@ struct DayDetail: Equatable {
                      history: UsageLedger, showsCost: Bool, l: L) -> DayDetail? {
         let stamp = DailyTrendMetrics.dayStamp(day, language: l.lang)
         if let usage = series.first(where: { $0.date == day }) ?? monthSeries.first(where: { $0.date == day }) {
-            // One entry per provider: the window's series, with month-only providers added.
-            let pool = providers + monthProviders.filter { month in !providers.contains { $0.id == month.id } }
-            let rows: [Row] = DailyTrendStack.ordered(pool).compactMap { provider in
-                let used = provider.days.first(where: { $0.date == day })
-                    ?? monthProviders.first(where: { $0.id == provider.id })?.days.first(where: { $0.date == day })
-                guard let used, used.totalTokens > 0 else { return nil }
-                return Row(id: provider.id, name: provider.name, tokens: TokenFormatter.compact(used.totalTokens),
-                           cost: showsCost && provider.reportsCost ? used.usageCost.text(l) : nil)
-            }
+            // A provider belongs on the card when it used something *that day* — not when its series
+            // has a total. `DailyTrendStack.ordered` drops series that sum to zero, so filtering through
+            // it would lose a provider idle across the bar window but active on a grid day before it.
+            // Each id is looked up in the window series and then the month series, and rows are
+            // ordered like the stack: larger day first, ties by id so the order cannot flip.
+            var seen = Set<String>()
+            let rows: [Row] = (providers + monthProviders)
+                .filter { seen.insert($0.id).inserted }
+                .compactMap { provider -> (row: Row, tokens: Int)? in
+                    let used = provider.days.first(where: { $0.date == day })
+                        ?? monthProviders.first(where: { $0.id == provider.id })?.days.first(where: { $0.date == day })
+                    guard let used, used.totalTokens > 0 else { return nil }
+                    let row = Row(id: provider.id, name: provider.name, tokens: TokenFormatter.compact(used.totalTokens),
+                                  cost: showsCost && provider.reportsCost ? used.usageCost.text(l) : nil)
+                    return (row, used.totalTokens)
+                }
+                .sorted { $0.tokens != $1.tokens ? $0.tokens > $1.tokens : $0.row.id < $1.row.id }
+                .map(\.row)
             let types = usage.totalTokens > 0 ? [
                 TokenType(name: l.tokenInput, value: TokenFormatter.compact(usage.inputTokens)),
                 TokenType(name: l.tokenOutput, value: TokenFormatter.compact(usage.outputTokens)),

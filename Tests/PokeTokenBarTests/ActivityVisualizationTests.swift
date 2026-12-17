@@ -470,6 +470,54 @@ final class ActivityVisualizationTests: XCTestCase {
                        "a grid day outside the bar window lost its split by provider")
     }
 
+    /// The panel forwards the month-long providers to the card: without them a grid day outside
+    /// the bar window draws a card with no provider rows.
+    @MainActor
+    func testPanelForwardsMonthProvidersToTheCard() throws {
+        let month = series(through: "2026-08-24")
+        let window = Array(month.suffix(7))
+        let monthProviders = [
+            DailyTrendStack.ProviderSeries(id: "a", name: "Alpha", days: month, reportsCost: false),
+            DailyTrendStack.ProviderSeries(id: "b", name: "Beta", days: month, reportsCost: false),
+        ]
+        let windowProviders = monthProviders.map {
+            DailyTrendStack.ProviderSeries(id: $0.id, name: $0.name, days: Array($0.days.suffix(7)),
+                                           reportsCost: false)
+        }
+        func height(_ forwarded: [DailyTrendStack.ProviderSeries]) throws -> Int {
+            let view = ActivityPanel(visualization: .recentHeatmap, series: window, heatmapSeries: month,
+                                     providers: windowProviders, monthProviders: forwarded,
+                                     showsCost: false, today: "2026-08-24", l: L(.en),
+                                     selectedDay: .constant("2026-08-03"), onSelect: { _ in })
+            let renderer = ImageRenderer(content: view.frame(width: PopoverMetrics.contentWidth))
+            return try XCTUnwrap(renderer.cgImage).height
+        }
+        XCTAssertGreaterThan(try height(monthProviders), try height([]),
+                             "the panel did not forward month providers: the card lost its rows")
+    }
+
+    /// A provider used early in the month but idle across the whole bar window still has its row
+    /// on that early day. Its window series sums to zero, which a total-based filter would drop.
+    func testProviderIdleInTheWindowKeepsItsRowOnAnEarlierDay() throws {
+        let early = usage("2026-08-03", 400)
+        let alphaMonth = [usage("2026-08-03", 100), usage("2026-08-20", 500)]
+        let betaMonth = [usage("2026-08-03", 300), usage("2026-08-20", 0)]
+        let monthProviders = [
+            DailyTrendStack.ProviderSeries(id: "a", name: "Alpha", days: alphaMonth, reportsCost: false),
+            DailyTrendStack.ProviderSeries(id: "b", name: "Beta", days: betaMonth, reportsCost: false),
+        ]
+        let windowProviders = [
+            DailyTrendStack.ProviderSeries(id: "a", name: "Alpha", days: [alphaMonth[1]], reportsCost: false),
+            DailyTrendStack.ProviderSeries(id: "b", name: "Beta", days: [betaMonth[1]], reportsCost: false),
+        ]
+        let detail = try XCTUnwrap(DayDetail.make(day: "2026-08-03", series: [usage("2026-08-20", 500)],
+                                                  monthSeries: [early, usage("2026-08-20", 500)],
+                                                  providers: windowProviders, monthProviders: monthProviders,
+                                                  history: UsageLedger(), showsCost: false, l: L(.en)))
+        XCTAssertEqual(detail.providers.map(\.name), ["Beta", "Alpha"],
+                       "the provider idle in the window lost its row; rows follow that day's usage")
+    }
+
     /// Earlier months exist only as daily totals in the ledger; the record says so instead of
     /// showing zeros. A day the app was not recording has no record at all.
     func testLedgerDayIsMarkedTotalsOnlyAndUnrecordedDayHasNone() throws {
