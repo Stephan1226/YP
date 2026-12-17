@@ -164,6 +164,10 @@ BUILT=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "build/$AP
 lipo "build/$APP_NAME.app/Contents/MacOS/$APP_NAME" -verify_arch arm64 x86_64 \
   || { echo "✗ universal 바이너리 아님: $(lipo -archs "build/$APP_NAME.app/Contents/MacOS/$APP_NAME") (arm64 + x86_64 필요)"; exit 1; }
 
+# 가격 스냅샷이 번들에서 빠지면 앱은 조용히 하드코딩 6개 가격으로 돌아가 대부분 비용이 '없음'이 된다.
+[[ -s "build/$APP_NAME.app/Contents/Resources/model-prices.json" ]] \
+  || { echo "✗ build/$APP_NAME.app 에 model-prices.json 없음 — build-app.sh 의 리소스 복사 확인"; exit 1; }
+
 echo "▶ 5/8 커밋 + push (빌드 성공 후)"
 git add scripts/build-app.sh
 git commit -q -m "$COMMIT_MESSAGE"
