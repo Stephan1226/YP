@@ -706,8 +706,8 @@ read_when:
   `lipo -create` 가 `have the same architectures` 로 실패했다(2026-12-17, YP 첫 베타 전 e2e).
   **왜 못 걸렀나:** 위 universal 수정은 CLT 환경(아키텍처별 bin 경로)에서만 검증됐고, 개발자 디렉터리가
   Xcode(`xcode-select -p`)로 바뀐 환경에서는 경로 규칙이 다르다. → 각 슬라이스를 빌드 직후 `build/slices/<product>-<arch>`
-  로 복사하고 그 자리에서 `lipo -verify_arch <arch>` 로 확인한 뒤 합친다. 회귀 가드: 슬라이스별 verify 와 기존
-  최종 `-verify_arch`(덮어쓰기가 다시 생기면 빌드가 조용히 단일 아키텍처로 나가지 않고 실패한다).
+  로 복사하고 그 자리에서 `lipo -verify_arch <arch>` 로 확인한 뒤 합친다. 회귀 가드: 슬라이스별 verify(`--arch` 가
+  무시되거나 다른 아키텍처 슬라이스가 복사되면 그 자리에서 실패)와 기존 최종 `-verify_arch`.
 
 ## 자격증명·Keychain
 

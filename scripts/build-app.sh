@@ -24,7 +24,7 @@ fi
 # Xcode 툴체인의 SwiftPM 은 --arch 와 무관하게 같은 bin 경로(.build/out/Products/Release)를 돌려줄 수 있다.
 # 그러면 다음 아키텍처 빌드가 앞 슬라이스를 덮어써 lipo 가 "same architectures" 로 실패하므로,
 # 각 슬라이스를 빌드 직후 아키텍처별 파일로 복사해 둔다.
-SLICE_DIR="build/slices"
+SLICE_DIR="$BUILD_DIR/slices"
 rm -rf "$SLICE_DIR"; mkdir -p "$SLICE_DIR"
 SLICES=()
 for arch in "${ARCHS[@]}"; do
