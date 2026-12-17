@@ -4,17 +4,20 @@ import Foundation
 struct LocalClaudeProvider: UsageProvider {
     let id = "claude_code"
     let displayName = "Claude Code"
+    /// Injected by tests with fixture roots; production uses the shared cache.
+    var cache: LocalUsageCache = .shared
 
     func fetchDaily() async throws -> DailyUsage? {
         let now = Date()
-        let entries = await LocalUsageCache.shared.claudeEntries(modifiedSince: Calendar.current.startOfDay(for: now))
-        return LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey())
+        let entries = await cache.claudeEntries(modifiedSince: Calendar.current.startOfDay(for: now))
+        // Each assistant turn records its own model, so a per-model split is exact.
+        return LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey(), includeModels: true)
     }
 
     func fetchEnrichment() async -> ProviderEnrichment {
         let now = Date()
         // 한 번 스캔으로 블록·주·월·일별을 모두 도출 — 하한은 세 윈도우 중 가장 이른 시작(월초 경계 흡수).
-        let entries = await LocalUsageCache.shared.claudeEntries(
+        let entries = await cache.claudeEntries(
             modifiedSince: LocalUsageReader.enrichmentScanStart(now: now))
         return .local(entries: entries, now: now)
     }
@@ -91,7 +94,8 @@ struct LocalCodexProvider: UsageProvider {
     func fetchDaily() async throws -> DailyUsage? {
         let now = Date()
         let entries = await cache.codexEntries(modifiedSince: Calendar.current.startOfDay(for: now))
-        return LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey())
+        // Each token_count follows the turn_context that names its model, so a per-model split is exact.
+        return LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey(), includeModels: true)
     }
 
     func fetchEnrichment() async -> ProviderEnrichment {

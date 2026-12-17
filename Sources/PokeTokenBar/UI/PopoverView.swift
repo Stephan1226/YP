@@ -342,7 +342,11 @@ struct PopoverView: View {
                     tokenTypeLabel(l.tokenCacheRead, today.cacheReadTokens)
                 }
             }
-            if let models = today.models, models.count > 1 {
+            // Which models the day's tokens — and cost — came from. With a cost per model, a single
+            // model is listed too: it is the answer to "what was this priced as", and an unpriced one
+            // shows Unavailable on its own row instead of leaving the total unexplained.
+            let modelCosts = snapshot.reportsCost ? today.modelCosts : nil
+            if let models = today.models, models.count > 1 || (modelCosts != nil && !models.isEmpty) {
                 ForEach(models.sorted(by: { $0.value > $1.value }), id: \.key) { model, tokens in
                     HStack(spacing: 6) {
                         Text(model.split(separator: "/").last.map(String.init) ?? model)
@@ -355,6 +359,17 @@ struct PopoverView: View {
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                             .monospacedDigit()
+                        if let cost = modelCosts?[model] {
+                            // A fixed trailing column keeps the token counts aligned when one row
+                            // reads "Unavailable" and the others a short amount.
+                            UsageCostText(cost: cost, l: l)
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
+                                .frame(minWidth: 56, alignment: .trailing)
+                        }
                     }
                 }
             }

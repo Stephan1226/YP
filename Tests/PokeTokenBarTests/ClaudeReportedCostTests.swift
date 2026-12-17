@@ -39,6 +39,30 @@ final class ClaudeReportedCostTests: XCTestCase {
         return b
     }
 
+    /// Claude Code opts into the per-model rows: each assistant turn names its model, so
+    /// `LocalClaudeProvider.fetchDaily()` splits the day by model with each model's own cost.
+    func testClaudeProviderSplitsTodayByModelWithCosts() async throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let ts = ISO8601DateFormatter().string(from: Date())
+        let lines = [
+            assistant(id: "a", model: "claude-opus-4-5", ts: ts, input: 1_000, output: 100),
+            assistant(id: "b", model: "claude-opus-4-5", ts: ts, input: 2_000, output: 200),
+            assistant(id: "c", model: "claude-future-unpriced-model", ts: ts, input: 500, output: 50),
+        ]
+        try (lines.joined(separator: "\n") + "\n")
+            .write(to: dir.appendingPathComponent("session.jsonl"), atomically: true, encoding: .utf8)
+        let cache = LocalUsageCache(claudeRoot: dir, fileURL: dir.appendingPathComponent("cache.json"))
+        let fetched = try await LocalClaudeProvider(cache: cache).fetchDaily()
+        let daily = try XCTUnwrap(fetched)
+        XCTAssertEqual(daily.models, ["claude-opus-4-5": 3_300, "claude-future-unpriced-model": 550])
+        let costs = try XCTUnwrap(daily.modelCosts)
+        XCTAssertEqual(costs["claude-opus-4-5"]?.coverage, .estimate)
+        XCTAssertGreaterThan(costs["claude-opus-4-5"]?.amount ?? 0, 0)
+        XCTAssertEqual(costs["claude-future-unpriced-model"]?.coverage, .unavailable)
+        XCTAssertEqual(costs.values.reduce(0) { $0 + $1.amount }, daily.totalCost, accuracy: 1e-12)
+    }
+
     func testIncrementalAppendReattributesTheWholeSessionToLatestLedger() async throws {
         let dir = tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

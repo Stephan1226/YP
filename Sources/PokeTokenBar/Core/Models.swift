@@ -14,6 +14,9 @@ struct DailyUsage: Decodable, Sendable {
     var usageCost: UsageCost { UsageCost(amount: totalCost, coverage: costCoverage) }
     /// totalTokens per source model when the provider reports it (nil otherwise).
     var models: [String: Int]?
+    /// Cost per source model, alongside `models`. Built from local logs only — never decoded, so
+    /// older caches and ccusage output leave it nil and the rows show tokens alone.
+    var modelCosts: [String: UsageCost]? = nil
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
