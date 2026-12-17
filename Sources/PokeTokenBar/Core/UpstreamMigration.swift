@@ -56,7 +56,8 @@ enum UpstreamMigration {
             if !failed.isEmpty {
                 AppLog.write("migration: could not copy \(failed.joined(separator: ", ")) from \(name)")
             }
-            return source
+            // Without the save nothing meaningful was imported; the marker stays absent, so it retries.
+            return failed.contains(stateMarkerFileName) ? nil : source
         }
         return nil
     }
