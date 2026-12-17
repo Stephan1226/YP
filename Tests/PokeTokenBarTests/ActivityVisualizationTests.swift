@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import AppKit
 @testable import PokeTokenBar
 
 /// Contract guards for the visualization choice (`ActivityVisualization`) and the calendar grid
@@ -323,14 +324,14 @@ final class ActivityVisualizationTests: XCTestCase {
         let panel = try pixels(ActivityPanel(visualization: .monthlyBars, series: total,
                                              providers: two, providerOrder: ["a", "b"],
                                              showsCost: false, today: "2026-08-24", l: L(.en),
-                                             onCycle: {}))
+                                             onSelect: { _ in }))
         let stacked = try pixels(MonthDailyTrend(series: total, providers: two,
                                                  providerOrder: ["a", "b"], showsCost: false,
                                                  today: "2026-08-24", l: L(.en),
-                                                 trailing: AnyView(PageDots(current: .monthlyBars))))
+                                                 trailing: AnyView(VisualizationToggle(current: .monthlyBars, l: L(.en), onSelect: { _ in }))))
         let flat = try pixels(MonthDailyTrend(series: total, showsCost: false,
                                               today: "2026-08-24", l: L(.en),
-                                              trailing: AnyView(PageDots(current: .monthlyBars))))
+                                              trailing: AnyView(VisualizationToggle(current: .monthlyBars, l: L(.en), onSelect: { _ in }))))
         XCTAssertNotEqual(stacked, flat, "two providers must stack, or this test proves nothing")
         XCTAssertEqual(panel, stacked, "the panel dropped the provider stack")
     }
@@ -341,10 +342,10 @@ final class ActivityVisualizationTests: XCTestCase {
     func testPanelGridDrawsTheLedgersEarlierMonths() throws {
         let history = ledger(months: ["2026-07"])
         let total = series(through: "2026-08-24")
-        let dots = AnyView(PageDots(current: .recentHeatmap))
+        let dots = AnyView(VisualizationToggle(current: .recentHeatmap, l: L(.en), onSelect: { _ in }))
         let panel = try pixels(ActivityPanel(visualization: .recentHeatmap, series: total,
                                              history: history, showsCost: false,
-                                             today: "2026-08-24", l: L(.en), onCycle: {}))
+                                             today: "2026-08-24", l: L(.en), onSelect: { _ in }))
         let withHistory = try pixels(ActivityHeatmap(series: total, history: history, showsCost: false,
                                                      today: "2026-08-24", l: L(.en), trailing: dots))
         let monthOnly = try pixels(ActivityHeatmap(series: total, history: UsageLedger(),
@@ -360,10 +361,10 @@ final class ActivityVisualizationTests: XCTestCase {
         let total = series(through: "2026-08-24")
         let selected = Array(total.suffix(7))
         let period = Binding.constant(DailyTrendWindow.d7)
-        let dots = AnyView(PageDots(current: .monthlyBars))
+        let dots = AnyView(VisualizationToggle(current: .monthlyBars, l: L(.en), onSelect: { _ in }))
         let panel = try pixels(ActivityPanel(visualization: .monthlyBars, series: selected,
                                              showsCost: false, window: period, hasAvailableHistory: true,
-                                             today: "2026-08-24", l: L(.en), onCycle: {}))
+                                             today: "2026-08-24", l: L(.en), onSelect: { _ in }))
         let expected = try pixels(MonthDailyTrend(series: selected, showsCost: false, window: period,
                                                  hasAvailableHistory: true, today: "2026-08-24",
                                                  l: L(.en), trailing: dots))
@@ -380,7 +381,7 @@ final class ActivityVisualizationTests: XCTestCase {
         let period = Binding.constant(DailyTrendWindow.d7)
         let panel = ActivityPanel(visualization: .monthlyBars, series: empty,
                                   showsCost: false, window: period, hasAvailableHistory: true,
-                                  today: "2026-08-24", l: L(.en), onCycle: {})
+                                  today: "2026-08-24", l: L(.en), onSelect: { _ in })
         let renderer = ImageRenderer(content: panel.frame(width: PopoverMetrics.contentWidth))
         XCTAssertGreaterThan(try XCTUnwrap(renderer.cgImage).height, 0,
                              "an empty selected window must not hide both controls")
@@ -391,17 +392,130 @@ final class ActivityVisualizationTests: XCTestCase {
     func testPanelGridUsesTheWholeMonthIndependentlyOfTheBarWindow() throws {
         let month = series(through: "2026-08-24")
         let selected = Array(month.suffix(7))
-        let dots = AnyView(PageDots(current: .recentHeatmap))
+        let dots = AnyView(VisualizationToggle(current: .recentHeatmap, l: L(.en), onSelect: { _ in }))
         let panel = try pixels(ActivityPanel(visualization: .recentHeatmap, series: selected,
                                              heatmapSeries: month, showsCost: false,
                                              window: .constant(.d7), today: "2026-08-24",
-                                             l: L(.en), onCycle: {}))
+                                             l: L(.en), onSelect: { _ in }))
         let expected = try pixels(ActivityHeatmap(series: month, history: UsageLedger(), showsCost: false,
                                                   today: "2026-08-24", l: L(.en), trailing: dots))
         let recentOnly = try pixels(ActivityHeatmap(series: selected, history: UsageLedger(), showsCost: false,
                                                     today: "2026-08-24", l: L(.en), trailing: dots))
         XCTAssertNotEqual(expected, recentOnly, "the fixture must contain usage outside the bar window")
         XCTAssertEqual(panel, expected, "the grid used the bar window instead of the full month")
+    }
+
+    // MARK: Day selection
+
+    /// A click opens a day; the same day again closes it; another day moves the card.
+    func testClickingADayTogglesItsRecord() {
+        XCTAssertEqual(DaySelection.toggled(nil, clicked: "2026-08-20"), "2026-08-20")
+        XCTAssertNil(DaySelection.toggled("2026-08-20", clicked: "2026-08-20"))
+        XCTAssertEqual(DaySelection.toggled("2026-08-20", clicked: "2026-08-21"), "2026-08-21")
+    }
+
+    /// A day the providers still report carries the full record: tokens by type, cost, and the
+    /// split by provider — only providers that used something, and cost only for those that bill.
+    func testDayRecordShowsTypesCostAndProviders() throws {
+        func day(_ date: String, _ tokens: Int, cost: Double) -> DailyUsage {
+            DailyUsage(date: date, inputTokens: tokens / 2, outputTokens: tokens / 4, cacheCreationTokens: 0,
+                       cacheReadTokens: tokens / 4, totalTokens: tokens, totalCost: cost, costCoverage: .estimate)
+        }
+        let providers = [
+            DailyTrendStack.ProviderSeries(id: "a", name: "Alpha", days: [day("2026-08-20", 3_000_000, cost: 2)],
+                                           reportsCost: true),
+            DailyTrendStack.ProviderSeries(id: "b", name: "Beta", days: [day("2026-08-20", 1_000_000, cost: 0)],
+                                           reportsCost: false),
+            DailyTrendStack.ProviderSeries(id: "c", name: "Idle", days: [day("2026-08-20", 0, cost: 0)],
+                                           reportsCost: true),
+        ]
+        let total = [day("2026-08-20", 4_000_000, cost: 2)]
+        let detail = try XCTUnwrap(DayDetail.make(day: "2026-08-20", series: total, monthSeries: total,
+                                                  providers: providers, history: UsageLedger(),
+                                                  showsCost: true, l: L(.en)))
+        XCTAssertFalse(detail.totalsOnly)
+        XCTAssertEqual(detail.tokens, TokenFormatter.compact(4_000_000))
+        XCTAssertEqual(detail.cost, "$2.00")
+        XCTAssertEqual(detail.tokenTypes.map(\.value),
+                       [2_000_000, 1_000_000, 0, 1_000_000].map(TokenFormatter.compact))
+        XCTAssertEqual(detail.providers.map(\.name), ["Alpha", "Beta"], "idle providers are left out")
+        XCTAssertEqual(detail.providers.map(\.cost), ["$2.00", nil], "only billing providers show cost")
+
+        let hidden = try XCTUnwrap(DayDetail.make(day: "2026-08-20", series: total, monthSeries: total,
+                                                  providers: providers, history: UsageLedger(),
+                                                  showsCost: false, l: L(.en)))
+        XCTAssertNil(hidden.cost)
+        XCTAssertEqual(hidden.providers.compactMap(\.cost), [])
+    }
+
+    /// The grid reaches days the bars' window does not: those come from the month series.
+    func testDayOutsideTheBarWindowUsesTheMonthSeries() throws {
+        let month = series(through: "2026-08-24")
+        let window = Array(month.suffix(7))
+        let detail = try XCTUnwrap(DayDetail.make(day: "2026-08-03", series: window, monthSeries: month,
+                                                  providers: [], history: UsageLedger(),
+                                                  showsCost: false, l: L(.en)))
+        XCTAssertFalse(detail.totalsOnly)
+        XCTAssertEqual(detail.tokens, TokenFormatter.compact(month.first { $0.date == "2026-08-03" }!.totalTokens))
+    }
+
+    /// Earlier months exist only as daily totals in the ledger; the record says so instead of
+    /// showing zeros. A day the app was not recording has no record at all.
+    func testLedgerDayIsMarkedTotalsOnlyAndUnrecordedDayHasNone() throws {
+        let history = ledger(months: ["2026-07"])
+        let july = try XCTUnwrap(history.tokensByDay.keys.sorted().first)
+        let detail = try XCTUnwrap(DayDetail.make(day: july, series: [], monthSeries: [], providers: [],
+                                                  history: history, showsCost: true, l: L(.ko)))
+        XCTAssertTrue(detail.totalsOnly)
+        XCTAssertNil(detail.cost)
+        XCTAssertEqual(detail.tokenTypes, [])
+        XCTAssertEqual(detail.tokens, TokenFormatter.compact(history.tokens(on: july)))
+        XCTAssertNil(DayDetail.make(day: "2026-01-01", series: [], monthSeries: [], providers: [],
+                                    history: history, showsCost: true, l: L(.ko)))
+    }
+
+    /// The panel draws the selected day's card under the chart, and nothing extra without one.
+    @MainActor
+    func testPanelShowsTheSelectedDaysRecordUnderTheChart() throws {
+        let total = series(through: "2026-08-24")
+        func panel(_ day: String?) throws -> CGImage {
+            let view = ActivityPanel(visualization: .monthlyBars, series: total, showsCost: false,
+                                     today: "2026-08-24", l: L(.en), selectedDay: .constant(day),
+                                     onSelect: { _ in })
+            let renderer = ImageRenderer(content: view.frame(width: PopoverMetrics.contentWidth))
+            return try XCTUnwrap(renderer.cgImage)
+        }
+        let closed = try panel(nil)
+        let open = try panel("2026-08-20")
+        XCTAssertGreaterThan(open.height, closed.height, "the selected day's card is missing")
+        XCTAssertEqual(try panel("2026-01-01").height, closed.height, "an unrecorded day must not open a card")
+    }
+
+    /// Long token-type labels (es/de) must wrap inside the popover width, not widen the card.
+    @MainActor
+    func testDayCardFitsThePopoverInEveryLanguage() throws {
+        let day = DailyUsage(date: "2026-08-20", inputTokens: 2_600_000, outputTokens: 390_000,
+                             cacheCreationTokens: 780_000, cacheReadTokens: 4_000_000, totalTokens: 7_770_000,
+                             totalCost: 7.86, costCoverage: .estimate)
+        for lang in AppLanguage.allCases {
+            let l = L(lang)
+            let detail = try XCTUnwrap(DayDetail.make(day: day.date, series: [day], monthSeries: [day], providers: [],
+                                                      history: UsageLedger(), showsCost: true, l: l))
+            let card = DayDetailCard(detail: detail, l: l, onClose: {})
+            let size = NSHostingController(rootView: card)
+                .sizeThatFits(in: CGSize(width: PopoverMetrics.contentWidth, height: 1_000))
+            XCTAssertLessThanOrEqual(size.width, PopoverMetrics.contentWidth,
+                                     "\(lang.rawValue) card is wider than the popover content")
+        }
+    }
+
+    /// Opening the popover again starts without a day card, like the rest of the screen state.
+    @MainActor
+    func testReopeningThePopoverDropsTheSelectedDay() {
+        let nav = PopoverNavigation()
+        nav.selectedActivityDay = "2026-08-20"
+        nav.reset()
+        XCTAssertNil(nav.selectedActivityDay)
     }
 
     @MainActor

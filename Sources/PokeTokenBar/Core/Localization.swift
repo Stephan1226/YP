@@ -87,13 +87,12 @@ struct L {
         t("최근 16주", "16 weeks", "16週間", "16 semanas", "16 semaines", "16 semanas", "16 Wochen",
           "16 недель")
     }
-    /// 활동 시각화를 클릭으로 바꿀 수 있다는 안내(툴팁). 클릭 순환은 발견성이 낮아
-    /// 점(`PageDots`)과 이 툴팁이 유일한 단서다.
-    var activitySwitchHint: String {
-        t("클릭해서 다른 표시로 전환", "Click to switch the view", "クリックで表示を切り替え",
-          "Haz clic para cambiar la vista", "Cliquez pour changer d'affichage",
-          "Clique para alternar a exibição", "Zum Wechseln der Ansicht klicken",
-          "Нажмите, чтобы сменить вид")
+    /// 클릭한 날의 기록 카드 — 이번 달 이전 날은 하루 합계만 남아 있다(`UsageLedger`).
+    var dayDetailTotalsOnly: String {
+        t("이 날은 하루 합계만 기록돼 있어요.", "Only the daily total is recorded for this day.",
+          "この日は1日の合計のみ記録されています。", "Solo se registró el total diario de este día.",
+          "Seul le total quotidien est enregistré pour ce jour.", "Só o total diário foi registrado neste dia.",
+          "Für diesen Tag ist nur die Tagessumme gespeichert.", "Для этого дня сохранён только итог за день.")
     }
 
     // MARK: 한도 섹션

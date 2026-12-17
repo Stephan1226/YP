@@ -3,7 +3,7 @@ import SwiftUI
 /// One way of drawing recent activity in the popover.
 ///
 /// **Adding a visualization starts and ends in this file.** Add a `case` and the compiler points
-/// at the two remaining spots — `title(_:)` and `ActivityPanel.chart`, both below — then add one
+/// at the remaining spots — `title(_:)`, `symbol` and `ActivityPanel.chart`, all below — then add one
 /// name string to `Localization.swift`. The view itself can live anywhere.
 ///
 /// **Do not add `default:` to either `switch`.** It is the only thing that turns this extension
@@ -22,7 +22,7 @@ enum ActivityVisualization: String, CaseIterable, Sendable {
 
     static let `default` = ActivityVisualization.monthlyBars
 
-    /// The next one in the click cycle. It follows `allCases`, so a new case joins the cycle on its own.
+    /// The next one in `allCases` order. The toggle lists every case, so a new case joins it on its own.
     var next: ActivityVisualization {
         let all = Self.allCases
         // The optional is the API's: `self` is always in `allCases`.
@@ -36,9 +36,22 @@ enum ActivityVisualization: String, CaseIterable, Sendable {
         case .recentHeatmap: return l.recentHeatmap
         }
     }
+
+    /// The toggle's icon for this visualization.
+    var symbol: String {
+        switch self {
+        case .monthlyBars:    return "chart.bar.fill"
+        case .recentHeatmap: return "square.grid.3x3.fill"
+        }
+    }
 }
 
-/// Draws the visualization the user picked; a click moves on to the next one.
+/// Draws the visualization the user picked, plus the record of a day the user clicked.
+///
+/// **A click picks a day, not a view.** Clicking used to cycle the visualizations, so reaching for a
+/// past day's numbers switched the chart away instead. Now a click on a bar or a cell pins that day's
+/// record under the chart (`DayDetailCard`), and the visualization changes only through the
+/// toggle at the caption's right end.
 ///
 /// **Why not draw both.** Both answer "how has usage been going". Stacking them
 /// would spend half the popover's height on two replies to one question. Showing one keeps the
@@ -62,47 +75,76 @@ struct ActivityPanel: View {
     var hasAvailableHistory = false
     let today: String
     let l: L
-    let onCycle: () -> Void
+    /// The clicked day (`PopoverNavigation.selectedActivityDay`), kept across a visualization switch —
+    /// the same day exists in both.
+    var selectedDay: Binding<String?> = .constant(nil)
+    let onSelect: (ActivityVisualization) -> Void
 
     var body: some View {
-        chart
-            .contentShape(Rectangle())      // make the gaps clickable too
-            .onTapGesture(perform: onCycle)
-            .help(l.activitySwitchHint)
+        VStack(alignment: .leading, spacing: 6) {
+            chart
+            if let day = selectedDay.wrappedValue,
+               let detail = DayDetail.make(day: day, series: series, monthSeries: heatmapSeries ?? series,
+                                           providers: providers, history: history, showsCost: showsCost, l: l) {
+                DayDetailCard(detail: detail, providerOrder: providerOrder, l: l) { selectedDay.wrappedValue = nil }
+            }
+        }
     }
 
     @ViewBuilder
     private var chart: some View {
+        let toggle = AnyView(VisualizationToggle(current: visualization, l: l, onSelect: onSelect))
         switch visualization {
         case .monthlyBars:
             MonthDailyTrend(series: series, providers: providers, providerOrder: providerOrder,
                             showsCost: showsCost, window: window, hasAvailableHistory: hasAvailableHistory,
-                            today: today, l: l,
-                            trailing: AnyView(PageDots(current: visualization)))
+                            today: today, l: l, trailing: toggle, selectedDay: selectedDay)
         case .recentHeatmap:
             ActivityHeatmap(series: heatmapSeries ?? series, history: history,
-                            showsCost: showsCost, today: today, l: l,
-                            trailing: AnyView(PageDots(current: visualization)))
+                            showsCost: showsCost, today: today, l: l, trailing: toggle,
+                            selectedDay: selectedDay)
         }
     }
 }
 
-/// The only visual hint that there is another view. A click cycle is hard to discover; without
-/// the dots most people never learn it can switch.
+/// Clicking the day that is already open closes it; clicking another day moves the card there.
+enum DaySelection {
+    static func toggled(_ current: String?, clicked day: String) -> String? {
+        current == day ? nil : day
+    }
+}
+
+/// Switches the visualization — one small icon per case, so the choice is visible instead of hidden
+/// behind a click on the chart. Plain buttons rather than a segmented `Picker`, which is too tall
+/// for the caption row and does not render in `ImageRenderer` tests.
 ///
-/// The count comes from `allCases`, so a contributor adding a case gets another dot for free.
+/// The cases come from `allCases`, so a contributor adding one gets another segment for free.
 @MainActor
-struct PageDots: View {
+struct VisualizationToggle: View {
     let current: ActivityVisualization
+    let l: L
+    let onSelect: (ActivityVisualization) -> Void
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 0) {
             ForEach(ActivityVisualization.allCases, id: \.self) { item in
-                Circle()
-                    .fill(item == current ? Color.secondary.opacity(0.75)
-                                          : Color.secondary.opacity(0.25))
-                    .frame(width: 4, height: 4)
+                let isCurrent = item == current
+                Button { onSelect(item) } label: {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(isCurrent ? Color.primary : Color.secondary.opacity(0.7))
+                        .frame(width: 18, height: 13)
+                        .background(isCurrent ? Color.primary.opacity(0.16) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(item.title(l))
+                .accessibilityLabel(item.title(l))
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         }
+        .padding(1)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }

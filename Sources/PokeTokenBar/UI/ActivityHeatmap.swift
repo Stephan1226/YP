@@ -186,8 +186,10 @@ struct ActivityHeatmap: View {
     /// Today's `localDay` key, injected so the view does not read the clock again.
     let today: String
     let l: L
-    /// The switch dots, as in `MonthDailyTrend.trailing`.
+    /// The visualization toggle, as in `MonthDailyTrend.trailing`.
     var trailing = AnyView(EmptyView())
+    /// The clicked day (`ActivityPanel` shows its record). Nil: cells are not clickable.
+    var selectedDay: Binding<String?>? = nil
 
     /// The hovered cell. The cells are too small to carry a tooltip of their own, so the caption's
     /// readout follows the pointer and falls back to today.
@@ -210,7 +212,7 @@ struct ActivityHeatmap: View {
         }
     }
 
-    /// Same layout as the bars' caption — title, readout, peak, switch dots. The peak stays for the
+    /// Same layout as the bars' caption — title, readout, peak, visualization toggle. The peak stays for the
     /// same reason: shades are relative, so one place has to state the absolute scale.
     private func captionRow(_ grid: [[ActivityCell]], peak: Int, showsPeak: Bool) -> some View {
         HStack(spacing: 5) {
@@ -281,7 +283,8 @@ struct ActivityHeatmap: View {
             .fill(ActivityHeatmapMetrics.fill(level: level))
             .overlay(
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .strokeBorder(cell.date == today ? Color.primary.opacity(0.55) : Color.clear,
+                    .strokeBorder(selectedDay?.wrappedValue == cell.date ? Color.accentColor
+                                  : cell.date == today ? Color.primary.opacity(0.55) : Color.clear,
                                   lineWidth: 1)
             )
             .frame(maxWidth: .infinity, minHeight: ActivityHeatmapMetrics.cell,
@@ -290,6 +293,10 @@ struct ActivityHeatmap: View {
             .onHover { inside in
                 guard !cell.isOutsideRange else { return }
                 hovered = inside ? cell.date : nil
+            }
+            .onTapGesture {
+                guard !cell.isOutsideRange, let selectedDay else { return }
+                selectedDay.wrappedValue = DaySelection.toggled(selectedDay.wrappedValue, clicked: cell.date)
             }
     }
 }
