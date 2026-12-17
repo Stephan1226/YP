@@ -792,6 +792,17 @@ read_when:
   속성 목록에서 `NSUserName()` 을 1순위, 이메일(`@`)을 2순위, 일반 계정을 3순위, `unknown` 을 최하위로 정렬해
   진짜 계정을 먼저 찌르면, 첫 조회에서 바로 유효 토큰(`claudeAiOauth`)을 찾아 루프를 끝내므로 2회차 암호 창이 원천 소멸한다.
   가드: `testPrioritizedAccountNamesPlacesCurrentUserNameFirstAndUnknownLast`·`testPrioritizedAccountNamesFullHierarchy`.
+- **테스트는 실제 login 키체인을 절대 조회하지 않는다.** `KeychainAutoPathTests.testManualPathDoesQueryTheKeychain`
+  이 스텁 없이 `fetch(allowKeychainPrompt: true)` 를 불러, Gemini/Antigravity 로그인이 있는 개발 Mac 에서
+  매 실행 "xctest 가 gemini 키체인 접근" 시스템 팝업을 띄웠다. 응답 전까지 `SecItemCopyMatching` 이 블록해
+  **테스트 실행 전체가 멈췄다**(아무도 응답하지 않으면 무기한 대기). 왜 못 걸렀나: 조회 *횟수*만 단언했고
+  CI·키체인 항목이 없는 Mac 에선 조회가 즉시 not-found 라 증상이 안 났다. → `KeychainReader.copyMatching`
+  은 XCTest 안에서 스텁이 없으면 실제 키체인 대신 `errSecItemNotFound` 를 돌려준다(`isRunningTests`).
+  모든 조회가 `KeychainReader` 를 거치므로(직접 `SecItem*` 호출 금지) 이 한 곳이 전 테스트를 막는다.
+  예외: `PokeTokenBarTests` 의 Security 파라미터 수용 검증은 무작위 존재하지 않는 서비스로 `SecItemCopyMatching`
+  을 직접 부른다 — 매칭 항목이 없어 프롬프트가 날 수 없다.
+  실제 키체인 내용이 필요한 테스트는 `copyMatchingForTesting` 으로 항목을 주입한다.
+  회귀 가드: `KeychainAutoPathTests.testUnstubbedQueriesNeverReachTheRealKeychainInTests`.
 
 ## 동시성
 

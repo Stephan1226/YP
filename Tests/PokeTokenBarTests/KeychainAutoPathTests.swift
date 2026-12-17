@@ -14,6 +14,20 @@ import XCTest
 /// 프로바이더가 늘면 `automaticProbes` 에 한 줄 추가한다.
 final class KeychainAutoPathTests: XCTestCase {
 
+    /// The contract is counted through `KeychainReader.queryCount`, so the query itself must never
+    /// reach the developer's real login Keychain: the manual path asks with UI allowed, and on a Mac
+    /// with a Gemini/Antigravity sign-in that surfaced a real "xctest wants to access gemini" prompt
+    /// on every test run. The stub answers "not found" — the count still increments before it.
+    override func setUp() {
+        super.setUp()
+        KeychainReader.copyMatchingForTesting = { _, _ in errSecItemNotFound }
+    }
+
+    override func tearDown() {
+        KeychainReader.copyMatchingForTesting = nil
+        super.tearDown()
+    }
+
     func testAutomaticPathNeverQueriesTheKeychain() async {
         // 게이트가 켜져 있으면 조회 전에 throw 되어 이 테스트는 구조상 실패할 수 없다.
         // 강제로 내려서 "가드가 있어서 0" 과 "게이트가 막아서 0" 을 구분한다.
@@ -47,6 +61,25 @@ final class KeychainAutoPathTests: XCTestCase {
         XCTAssertGreaterThan(
             KeychainReader.queryCount, 0,
             "사용자 갱신 경로는 키체인을 읽어야 한다 — 0 이면 위 자동경로 단언이 공허해진다")
+    }
+
+    /// The guard behind the stub above: any test that forgets to stub must still not reach the
+    /// real Keychain. The query is one the real Keychain rejects up front (`kSecMatchLimitAll` with
+    /// `kSecReturnData` → `errSecParam`, see defect-log #243) without touching any item, so the
+    /// test fails on every machine if the guard is removed — and can never raise a prompt itself.
+    func testUnstubbedQueriesNeverReachTheRealKeychainInTests() {
+        KeychainReader.copyMatchingForTesting = nil
+        XCTAssertTrue(KeychainReader.isRunningTests)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "ptb-keychain-guard-\(UUID().uuidString)",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var item: CFTypeRef?
+        XCTAssertEqual(KeychainReader.copyMatching(query, &item), errSecItemNotFound,
+                       "errSecParam (-50) means the query reached the real Keychain")
+        XCTAssertNil(item)
     }
 
     private struct Probe {
