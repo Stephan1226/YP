@@ -10,9 +10,20 @@
 |---|---|
 | `docs/reference/release-workflow.md` | 버전을 배포할 때, `release.sh` 게이트에 막혔을 때, UI 변경으로 스크린샷·랜딩을 갱신할 때 |
 | `docs/reference/provider-extension.md` | 새 사용량 소스·버전매니저·로그 루트를 추가할 때, 프로바이더 분기를 리뷰할 때 |
+| `docs/reference/fork-workflow.md` | PR 올리기 전 검증, 업스트림(chattymin/PokeTokenBar) PR 흡수, **머지 전(다중 에이전트 합의 게이트)**, 베타/정식 판정 |
 | `docs/reference/defect-log.md` | 결함·회귀를 고치는 중(부류 스윕 근거), 동시성·캐시·외부 로그 포맷·대용량 파일 읽기·상시 애니메이션·세이브 이전을 건드릴 때 |
 
 각 문서의 frontmatter(`summary`/`read_when`)가 그 문서의 적용 범위를 다시 명시한다.
+
+## 포크 운영 (YP — 항상 적용)
+
+이 저장소는 chattymin/PokeTokenBar 의 독립 포크 **YP**(Your AX Potential Booster)다.
+- 사용자에게 보이는 이름·번들 ID·경로·URL 스킴은 `Core/AppBrand.swift` 만 참조한다 — 리터럴 금지.
+  내부 모듈·폴더명 `PokeTokenBar` 는 업스트림 cherry-pick 을 위해 유지한다.
+- **PR 은 최소 단위**(업스트림 PR 하나 = YP PR 하나), 올리기 전 검증 결과를 본문에 적는다.
+- **머지는 독립 리뷰 에이전트 3개의 만장일치 approve 일 때만**, 베타/정식 채널도 그들의 의견으로 정한다.
+  절차는 `docs/reference/fork-workflow.md`.
+- 포켓몬 스프라이트는 런타임 다운로드만(번들 금지), 수익화 링크 없음, 비공식 팬 프로젝트 고지 유지.
 
 ## 기여 언어 규약 (오픈소스 대비 — English first)
 
