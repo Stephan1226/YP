@@ -116,7 +116,7 @@ echo "  ✓ 통과"
 # set -e 하에서 `doc_check; rc=$?` 는 실패 즉시 종료돼 rc 를 못 읽는다.
 doc_rc=0; doc_check || doc_rc=$?
 if [[ $doc_rc -eq 2 ]]; then
-  echo "중단 — 새 기능에 필요한 에셋을 먼저 만드세요(프롬프트로 넘길 수 없는 게이트)."
+  echo "중단 — 위 ✗ 항목(랜딩·README 식별자·신규 에셋)을 먼저 해결하세요(프롬프트로 넘길 수 없는 게이트)."
   exit 1
 elif [[ $doc_rc -ne 0 ]]; then
   read -r -p "  문서 경고가 있습니다. 그래도 계속? [y/N] " a
