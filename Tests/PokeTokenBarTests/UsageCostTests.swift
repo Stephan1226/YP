@@ -99,6 +99,26 @@ final class UsageCostTests: XCTestCase {
         XCTAssertEqual(nothingKnown.text(L(.ko)), "계산 불가")
     }
 
+    /// The model rows say which model a day's cost came from: priced models carry their share,
+    /// an unpriced one reads Unavailable on its own row, and the rows add up to the day.
+    func testPerModelCostsExplainAPartlyPricedDay() throws {
+        let entries = [entry("gpt-5.5"), entry("gpt-5.5"), entry("new-model"), entry("gpt-6-luna")]
+        let daily = try XCTUnwrap(LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey(),
+                                                         includeModels: true))
+        let costs = try XCTUnwrap(daily.modelCosts)
+        XCTAssertEqual(Set(costs.keys), ["gpt-5.5", "new-model", "gpt-6-luna"])
+        XCTAssertEqual(costs["gpt-5.5"]?.coverage, .estimate)
+        XCTAssertEqual(costs["gpt-6-luna"]?.coverage, .estimate)
+        XCTAssertEqual(costs["new-model"]?.coverage, .unavailable)
+        XCTAssertEqual(costs["new-model"]?.text(L(.ko)), "계산 불가")
+        XCTAssertEqual(costs.values.reduce(0) { $0 + $1.amount }, daily.totalCost, accuracy: 1e-12)
+        XCTAssertEqual(daily.costCoverage, CostCoverage(estimated: true, unknown: true))
+        XCTAssertEqual(daily.models?["gpt-5.5"], 3_200)
+
+        // Off by default: providers whose model is not recorded per turn keep no per-model rows.
+        XCTAssertNil(LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey())?.modelCosts)
+    }
+
     func testZeroUsageDoesNotTurnUnknownCostIntoPartialZero() throws {
         let unknown = entry("not-priced")
         let empty = LocalUsageReader.Entry(id: "empty", date: Date(), localDay: unknown.localDay,
@@ -242,6 +262,11 @@ final class UsageCostTests: XCTestCase {
             // 1,000 uncached input, 500 cached input and 100 output tokens at Sol rates.
             XCTAssertEqual(daily.totalCost, 0.00305, accuracy: 1e-12)
             XCTAssertEqual(daily.costCoverage, CostCoverage(estimated: true, unknown: true))
+            // Codex opts into the per-model rows, and each row is priced like the day.
+            XCTAssertEqual(daily.models, ["gpt-6.2-sol": 1_670])
+            let sol = try XCTUnwrap(daily.modelCosts?["gpt-6.2-sol"])
+            XCTAssertEqual(sol.amount, daily.totalCost, accuracy: 1e-12)
+            XCTAssertEqual(sol.coverage, daily.costCoverage)
             let enrichment = await provider.fetchEnrichment()
             XCTAssertEqual(enrichment.monthTotal?.costCoverage, daily.costCoverage)
             XCTAssertEqual(enrichment.weekTotal?.totalCost, daily.totalCost)

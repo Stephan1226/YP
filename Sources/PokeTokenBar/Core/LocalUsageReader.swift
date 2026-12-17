@@ -2017,15 +2017,23 @@ enum LocalUsageReader {
     /// 팝오버의 per-model 행이 그 프로바이더에서는 뜨지 않는다(현재는 Pi·omp·omo 가 opt-in).
     static func daily(entries: [Entry], localDay: String, includeModels: Bool = false) -> DailyUsage? {
         var b = Bucket()
-        var models: [String: Int]? = includeModels ? [:] : nil
+        // One bucket per model, priced exactly like the day total, so each model row shows what
+        // it contributed — and which model left the total partly or fully unpriced.
+        var byModel: [String: Bucket] = [:]
         for e in entries where e.localDay == localDay {
             b.add(e)
-            if includeModels { models?[e.model, default: 0] += e.total }
+            if includeModels { byModel[e.model, default: Bucket()].add(e) }
         }
         guard b.total > 0 else { return nil }
-        return DailyUsage(date: localDay, inputTokens: b.input, outputTokens: b.output,
-                          cacheCreationTokens: b.cacheWrite, cacheReadTokens: b.cacheRead,
-                          totalTokens: b.total, totalCost: b.cost, models: models, costCoverage: b.costCoverage)
+        let used = byModel.filter { $0.value.total > 0 }
+        var daily = DailyUsage(date: localDay, inputTokens: b.input, outputTokens: b.output,
+                               cacheCreationTokens: b.cacheWrite, cacheReadTokens: b.cacheRead,
+                               totalTokens: b.total, totalCost: b.cost,
+                               models: includeModels ? used.mapValues(\.total) : nil, costCoverage: b.costCoverage)
+        if includeModels {
+            daily.modelCosts = used.mapValues { UsageCost(amount: $0.cost, coverage: $0.costCoverage) }
+        }
+        return daily
     }
 
     /// 로컬 날짜 [start, end] (포함) 범위 합계 → PeriodUsage.

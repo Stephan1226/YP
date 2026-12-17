@@ -242,7 +242,7 @@ extension PiUsageTests {
 
         XCTAssertNil(
             LocalUsageReader.daily(entries: entries, localDay: day)?.models,
-            "daily() gates the per-model breakdown behind includeModels so only Pi opts in")
+            "daily() gates the per-model breakdown behind includeModels; providers opt in")
     }
 
     /// The defect lives one layer up from `daily`: `LocalPiProvider` repackages the result and
