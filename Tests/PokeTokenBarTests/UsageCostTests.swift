@@ -24,12 +24,18 @@ final class UsageCostTests: XCTestCase {
 
     func testPlainDollarFormattingAcrossCoverageAndLanguages() {
         for language in AppLanguage.allCases {
-            for coverage in [CostCoverage.source, .estimate,
-                             CostCoverage(reported: true, unknown: true),
-                             CostCoverage(estimated: true, unknown: true)] {
+            // Complete amounts stay plain: no "≈" for estimates (upstream #293).
+            for coverage in [CostCoverage.source, .estimate, CostCoverage(reported: true, estimated: true)] {
                 let cost = UsageCost(amount: 12.5, coverage: coverage)
                 XCTAssertEqual(cost.text(L(language)), "$12.50")
                 XCTAssertEqual(cost.text(L(language), compact: true), TokenFormatter.costCompact(12.5))
+            }
+            // Partly unpriced: the known portion with "+", so it is not read as the full cost.
+            for coverage in [CostCoverage(reported: true, unknown: true),
+                             CostCoverage(estimated: true, unknown: true)] {
+                let cost = UsageCost(amount: 12.5, coverage: coverage)
+                XCTAssertEqual(cost.text(L(language)), "$12.50+")
+                XCTAssertEqual(cost.text(L(language), compact: true), TokenFormatter.costCompact(12.5) + "+")
             }
         }
     }
@@ -66,8 +72,31 @@ final class UsageCostTests: XCTestCase {
         XCTAssertEqual(enrichment.monthDaily?.last?.costCoverage, expected)
         XCTAssertEqual(PeriodUsage(period: "test", daily: [daily]).costCoverage, expected)
         XCTAssertEqual(daily.totalTokens, entries.reduce(0) { $0 + $1.total })
-        XCTAssertEqual(daily.usageCost.text(L(.en)), "$0.01")
+        XCTAssertEqual(daily.usageCost.text(L(.en)), "$0.01+")
+        XCTAssertEqual(daily.usageCost.text(L(.en), compact: true), "$0.0+")
         XCTAssertTrue(daily.usageCost.explanation(L(.en)).contains("Some usage"))
+    }
+
+    /// The header sums providers: one fully unpriced provider must not hide the others' known cost,
+    /// and the sum must say it is incomplete.
+    func testSummingAnUnpricedProviderKeepsTheKnownAmountWithAPlus() {
+        var total = UsageCost()
+        total.add(UsageCost(amount: 3.1, coverage: .estimate))
+        total.add(UsageCost(amount: 0, coverage: .unavailable))
+        XCTAssertTrue(total.isPartial)
+        XCTAssertEqual(total.text(L(.ko)), "$3.10+")
+        XCTAssertEqual(total.text(L(.en), compact: true), "$3.1+")
+
+        var complete = UsageCost()
+        complete.add(UsageCost(amount: 3.1, coverage: .estimate))
+        complete.add(UsageCost(amount: 1, coverage: .source))
+        XCTAssertFalse(complete.isPartial)
+        XCTAssertEqual(complete.text(L(.en)), "$4.10")
+
+        var nothingKnown = UsageCost()
+        nothingKnown.add(UsageCost(amount: 0, coverage: .unavailable))
+        XCTAssertFalse(nothingKnown.isPartial)
+        XCTAssertEqual(nothingKnown.text(L(.ko)), "계산 불가")
     }
 
     func testZeroUsageDoesNotTurnUnknownCostIntoPartialZero() throws {
@@ -236,7 +265,7 @@ final class UsageCostTests: XCTestCase {
         XCTAssertEqual(store.monthUsageCost.coverage, expected)
         XCTAssertEqual(store.monthDailyTotals.last?.costCoverage, expected)
         XCTAssertFalse(store.menuTitle.contains("≈"))
-        XCTAssertFalse(store.menuTitle.contains("+"))
+        XCTAssertTrue(store.menuTitle.contains("+"))   // one provider unpriced → known part + "+"
         XCTAssertTrue(store.menuTitle.contains("$"))
         XCTAssertEqual(store.todayTotalTokens, 3_200)
     }

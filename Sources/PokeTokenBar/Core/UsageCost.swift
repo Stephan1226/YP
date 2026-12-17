@@ -29,9 +29,16 @@ struct UsageCost: Sendable, Equatable {
         coverage.merge(other.coverage)
     }
 
+    /// True when part of the usage has no price: the amount is the priced portion only.
+    var isPartial: Bool { coverage.unknown && coverage.hasKnown }
+
+    /// The amount, with a trailing "+" when part of the usage could not be priced — the priced
+    /// portion is still shown instead of hiding the whole total. Only when nothing at all could be
+    /// priced does it say so; "$0+" would read as free.
     func text(_ l: L, compact: Bool = false) -> String {
         if coverage.unknown && !coverage.hasKnown { return compact ? "$—" : l.costUnavailable }
-        return compact ? TokenFormatter.costCompact(amount) : TokenFormatter.cost(amount)
+        let base = compact ? TokenFormatter.costCompact(amount) : TokenFormatter.cost(amount)
+        return isPartial ? base + "+" : base
     }
 
     func explanation(_ l: L) -> String {

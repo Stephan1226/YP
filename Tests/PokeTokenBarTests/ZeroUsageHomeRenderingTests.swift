@@ -63,6 +63,11 @@ final class ZeroUsageHomeRenderingTests: XCTestCase {
         try await render(history: true, language: .de, costs: .unavailable)
     }
 
+    /// One provider priced, another not: the period row keeps the known amount and marks it "+".
+    func testPartiallyPricedPeriodCostsKeepTheKnownAmountWithAPlus() async throws {
+        try await render(history: true, language: .ko, costs: CostCoverage(estimated: true, unknown: true))
+    }
+
     private func render(history: Bool, language: AppLanguage = .ko, costs: CostCoverage? = nil) async throws {
         let suite = "QuietHome-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -181,6 +186,15 @@ final class ZeroUsageHomeRenderingTests: XCTestCase {
                 }, "Split or missing period cost \(amount) in \(language.rawValue): \(text)\n\(diagnostics)")
             }
         }
+        if let costs, costs.unknown, costs.hasKnown {
+            // The known portion stays visible, followed by "+" — never "Unavailable".
+            for amount in ["$31.64+", "$121.30+"] {
+                XCTAssertTrue((request.results ?? []).contains {
+                    $0.topCandidates(1).first?.string.replacingOccurrences(of: " ", with: "").contains(amount) == true
+                }, "Missing partial period cost \(amount): \(text)\n\(diagnostics)")
+            }
+            XCTAssertFalse(normalizedText.contains(companion.l.costUnavailable.replacingOccurrences(of: " ", with: "")))
+        }
         if costs == .unavailable {
             let unavailable = companion.l.costUnavailable.replacingOccurrences(of: " ", with: "")
             XCTAssertEqual((request.results ?? []).filter {
@@ -200,7 +214,7 @@ final class ZeroUsageHomeRenderingTests: XCTestCase {
         if let output = ProcessInfo.processInfo.environment["PTB_ZERO_USAGE_SCREENSHOT_DIR"] {
             let directory = URL(fileURLWithPath: output)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let name = costs != nil ? "\(language.rawValue)-period-costs-\(costs == .source ? "known" : "unavailable").png"
+            let name = costs != nil ? "\(language.rawValue)-period-costs-\(costs == .source ? "known" : costs == .unavailable ? "unavailable" : "partial").png"
                 : (history ? "ko-zero-today-with-history.png" : "ko-zero-all-periods.png")
             try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent(name))
         }
