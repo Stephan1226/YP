@@ -702,6 +702,13 @@ read_when:
   확인하는 단계가 없었다. `swift build --arch arm64 --arch x86_64` 는 xcbuild(Xcode)가 필요해 CLT 환경에서
   실패하므로, 아키텍처별 빌드 + `lipo -create` 로 합친다. 회귀 가드: `build-app.sh` 의 `lipo -verify_arch`
   와 release.sh 4/8 의 `lipo -verify_arch arm64 x86_64` 하드 게이트(릴리스는 `PTB_NATIVE_ARCH_ONLY` 금지).
+- **커버리지 산출물을 이름·경로 리터럴로 찾지 마라.** `test-gate.sh` 가 `find .build -name
+  'PokeTokenBarPackageTests'` 로 테스트 바이너리를 찾았는데, Xcode 툴체인은 번들을
+  `.build/out/Products/Debug/PokeTokenBarTests.xctest` 로 만들어 바이너리를 못 찾고 게이트가 테스트 성공 뒤에도
+  실패했다(2026-12-17). `.build` 전체 find 는 레이아웃이 섞이면 낡은 `default.profdata` 를 집을 수도 있다.
+  **왜 못 걸렀나:** 게이트 자체를 검증하는 테스트가 없고, 같은 날 OCR 실패로 게이트가 커버리지 단계 전에 멈춰 이
+  경로가 실행되지 않았다. → `swift test --show-codecov-path` 와 `swift build --show-bin-path` 가 알려주는 이번
+  빌드의 위치에서 찾는다.
 - **`--show-bin-path` 가 아키텍처별 경로라고 가정하지 마라.** Xcode 툴체인의 SwiftPM 은 `--arch arm64` 와
   `--arch x86_64` 모두에 같은 `.build/out/Products/Release` 를 돌려줘, 두 번째 빌드가 첫 슬라이스를 덮어쓰고
   `lipo -create` 가 `have the same architectures` 로 실패했다(2026-12-17, YP 첫 베타 전 e2e).
