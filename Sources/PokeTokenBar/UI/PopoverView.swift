@@ -360,10 +360,15 @@ struct PopoverView: View {
                             .foregroundStyle(.tertiary)
                             .monospacedDigit()
                         if let cost = modelCosts?[model] {
+                            // A fixed trailing column keeps the token counts aligned when one row
+                            // reads "Unavailable" and the others a short amount.
                             UsageCostText(cost: cost, l: l)
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
+                                .frame(minWidth: 56, alignment: .trailing)
                         }
                     }
                 }

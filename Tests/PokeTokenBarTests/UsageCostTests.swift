@@ -102,9 +102,13 @@ final class UsageCostTests: XCTestCase {
     /// The model rows say which model a day's cost came from: priced models carry their share,
     /// an unpriced one reads Unavailable on its own row, and the rows add up to the day.
     func testPerModelCostsExplainAPartlyPricedDay() throws {
-        let entries = [entry("gpt-5.5"), entry("gpt-5.5"), entry("new-model"), entry("gpt-6-luna")]
+        let zero = LocalUsageReader.Entry(id: "zero", date: Date(), localDay: LocalUsageReader.todayKey(),
+                                          model: "replayed-model", input: 0, output: 0, cacheWrite: 0, cacheRead: 0)
+        let entries = [entry("gpt-5.5"), entry("gpt-5.5"), entry("new-model"), entry("gpt-6-luna"), zero]
         let daily = try XCTUnwrap(LocalUsageReader.daily(entries: entries, localDay: LocalUsageReader.todayKey(),
                                                          includeModels: true))
+        // A zero-token record (replay, synthetic turn) must not add an empty model row.
+        XCTAssertNil(daily.models?["replayed-model"])
         let costs = try XCTUnwrap(daily.modelCosts)
         XCTAssertEqual(Set(costs.keys), ["gpt-5.5", "new-model", "gpt-6-luna"])
         XCTAssertEqual(costs["gpt-5.5"]?.coverage, .estimate)
