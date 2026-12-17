@@ -67,6 +67,8 @@ struct ActivityPanel: View {
     /// The bars split by provider when more than one was used. The grid does not: before this
     /// month only daily totals exist (`history`).
     var providers: [DailyTrendStack.ProviderSeries] = []
+    /// The same providers over the whole month, so a grid day outside the bar window still splits.
+    var monthProviders: [DailyTrendStack.ProviderSeries] = []
     var providerOrder: [String] = []
     /// Days before this month, for the grid. `UsageStore.dailyLedger`.
     var history = UsageLedger()
@@ -81,28 +83,38 @@ struct ActivityPanel: View {
     let onSelect: (ActivityVisualization) -> Void
 
     var body: some View {
+        let detail = selectedDay.wrappedValue.flatMap { day in
+            DayDetail.make(day: day, series: series, monthSeries: heatmapSeries ?? series,
+                           providers: providers, monthProviders: monthProviders,
+                           history: history, showsCost: showsCost, l: l)
+        }
         VStack(alignment: .leading, spacing: 6) {
-            chart
-            if let day = selectedDay.wrappedValue,
-               let detail = DayDetail.make(day: day, series: series, monthSeries: heatmapSeries ?? series,
-                                           providers: providers, history: history, showsCost: showsCost, l: l) {
+            chart(detail: detail)
+            if let detail {
                 DayDetailCard(detail: detail, providerOrder: providerOrder, l: l) { selectedDay.wrappedValue = nil }
             }
         }
     }
 
+    /// The selection the charts highlight: only a day that has a record, so a click on a day with
+    /// nothing recorded (a zero-filled bar before recording began) does not light a bar with no card.
+    private func shownSelection(_ detail: DayDetail?) -> Binding<String?> {
+        Binding(get: { detail?.day }, set: { selectedDay.wrappedValue = $0 })
+    }
+
     @ViewBuilder
-    private var chart: some View {
+    private func chart(detail: DayDetail?) -> some View {
+        let shown = shownSelection(detail)
         let toggle = AnyView(VisualizationToggle(current: visualization, l: l, onSelect: onSelect))
         switch visualization {
         case .monthlyBars:
             MonthDailyTrend(series: series, providers: providers, providerOrder: providerOrder,
                             showsCost: showsCost, window: window, hasAvailableHistory: hasAvailableHistory,
-                            today: today, l: l, trailing: toggle, selectedDay: selectedDay)
+                            today: today, l: l, trailing: toggle, selectedDay: shown)
         case .recentHeatmap:
             ActivityHeatmap(series: heatmapSeries ?? series, history: history,
                             showsCost: showsCost, today: today, l: l, trailing: toggle,
-                            selectedDay: selectedDay)
+                            selectedDay: shown)
         }
     }
 }
@@ -131,9 +143,9 @@ struct VisualizationToggle: View {
                 let isCurrent = item == current
                 Button { onSelect(item) } label: {
                     Image(systemName: item.symbol)
-                        .font(.system(size: 8, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(isCurrent ? Color.primary : Color.secondary.opacity(0.7))
-                        .frame(width: 18, height: 13)
+                        .frame(width: 20, height: 15)
                         .background(isCurrent ? Color.primary.opacity(0.16) : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 3, style: .continuous))
                         .contentShape(Rectangle())

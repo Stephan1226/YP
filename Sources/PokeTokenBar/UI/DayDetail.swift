@@ -31,16 +31,22 @@ struct DayDetail: Equatable {
     /// Only a daily total is recorded for this day (`UsageLedger`).
     var totalsOnly: Bool
 
-    /// `series` is what the bars draw and `monthSeries` the whole month (the grid's days); a day is
-    /// looked up in both before falling back to the ledger. Cost follows the totals' rule: only with
-    /// `showsCost`, and per provider only for those that bill (`reportsCost`).
+    /// `series` / `providers` are what the bars draw (the selected window), `monthSeries` /
+    /// `monthProviders` the whole month (the grid's days). A day is looked up in both, so a grid day
+    /// outside the bar window keeps its split by provider, before falling back to the ledger. Cost
+    /// follows the totals' rule: only with `showsCost`, and per provider only for those that bill.
     static func make(day: String, series: [DailyUsage], monthSeries: [DailyUsage],
-                     providers: [DailyTrendStack.ProviderSeries], history: UsageLedger,
-                     showsCost: Bool, l: L) -> DayDetail? {
+                     providers: [DailyTrendStack.ProviderSeries],
+                     monthProviders: [DailyTrendStack.ProviderSeries] = [],
+                     history: UsageLedger, showsCost: Bool, l: L) -> DayDetail? {
         let stamp = DailyTrendMetrics.dayStamp(day, language: l.lang)
         if let usage = series.first(where: { $0.date == day }) ?? monthSeries.first(where: { $0.date == day }) {
-            let rows: [Row] = DailyTrendStack.ordered(providers).compactMap { provider in
-                guard let used = provider.days.first(where: { $0.date == day }), used.totalTokens > 0 else { return nil }
+            // One entry per provider: the window's series, with month-only providers added.
+            let pool = providers + monthProviders.filter { month in !providers.contains { $0.id == month.id } }
+            let rows: [Row] = DailyTrendStack.ordered(pool).compactMap { provider in
+                let used = provider.days.first(where: { $0.date == day })
+                    ?? monthProviders.first(where: { $0.id == provider.id })?.days.first(where: { $0.date == day })
+                guard let used, used.totalTokens > 0 else { return nil }
                 return Row(id: provider.id, name: provider.name, tokens: TokenFormatter.compact(used.totalTokens),
                            cost: showsCost && provider.reportsCost ? used.usageCost.text(l) : nil)
             }

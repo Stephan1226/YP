@@ -448,15 +448,26 @@ final class ActivityVisualizationTests: XCTestCase {
         XCTAssertEqual(hidden.providers.compactMap(\.cost), [])
     }
 
-    /// The grid reaches days the bars' window does not: those come from the month series.
-    func testDayOutsideTheBarWindowUsesTheMonthSeries() throws {
+    /// The grid reaches days the bars' window does not: totals come from the month series and the
+    /// split from the month-long provider series — the windowed providers do not hold that day.
+    func testDayOutsideTheBarWindowKeepsTotalsAndProviderSplit() throws {
         let month = series(through: "2026-08-24")
         let window = Array(month.suffix(7))
+        let monthProviders = [
+            DailyTrendStack.ProviderSeries(id: "a", name: "Alpha", days: month, reportsCost: false),
+            DailyTrendStack.ProviderSeries(id: "b", name: "Beta", days: month, reportsCost: false),
+        ]
+        let windowProviders = monthProviders.map {
+            DailyTrendStack.ProviderSeries(id: $0.id, name: $0.name, days: Array($0.days.suffix(7)),
+                                           reportsCost: $0.reportsCost)
+        }
         let detail = try XCTUnwrap(DayDetail.make(day: "2026-08-03", series: window, monthSeries: month,
-                                                  providers: [], history: UsageLedger(),
-                                                  showsCost: false, l: L(.en)))
+                                                  providers: windowProviders, monthProviders: monthProviders,
+                                                  history: UsageLedger(), showsCost: false, l: L(.en)))
         XCTAssertFalse(detail.totalsOnly)
         XCTAssertEqual(detail.tokens, TokenFormatter.compact(month.first { $0.date == "2026-08-03" }!.totalTokens))
+        XCTAssertEqual(Set(detail.providers.map(\.name)), ["Alpha", "Beta"],
+                       "a grid day outside the bar window lost its split by provider")
     }
 
     /// Earlier months exist only as daily totals in the ledger; the record says so instead of
@@ -491,22 +502,64 @@ final class ActivityVisualizationTests: XCTestCase {
         XCTAssertEqual(try panel("2026-01-01").height, closed.height, "an unrecorded day must not open a card")
     }
 
-    /// Long token-type labels (es/de) must wrap inside the popover width, not widen the card.
+    /// A 21-day window over a week of data draws zero-filled bars for days nobody recorded. Clicking
+    /// one opens no card, so it must not mark the bar either — the highlight follows the card.
+    @MainActor
+    func testClickingAnUnrecordedBarMarksNothing() throws {
+        let week = Array(series(through: "2026-08-24").suffix(7))
+        func panel(_ day: String?) throws -> Data {
+            try pixels(ActivityPanel(visualization: .monthlyBars, series: week, showsCost: false,
+                                     window: .constant(.d21), today: "2026-08-24", l: L(.en),
+                                     selectedDay: .constant(day), onSelect: { _ in }))
+        }
+        let recorded = try panel("2026-08-20")
+        XCTAssertNotEqual(recorded, try panel(nil), "a recorded day must be marked, or this test proves nothing")
+        XCTAssertEqual(try panel("2026-08-06"), try panel(nil), "a zero-filled, unrecorded bar was marked")
+    }
+
+    /// Every kind of card must fit the popover width in every language: long token-type labels
+    /// (es/de) wrap, provider rows with swatches and a cost column fit, and the totals-only note wraps.
     @MainActor
     func testDayCardFitsThePopoverInEveryLanguage() throws {
         let day = DailyUsage(date: "2026-08-20", inputTokens: 2_600_000, outputTokens: 390_000,
                              cacheCreationTokens: 780_000, cacheReadTokens: 4_000_000, totalTokens: 7_770_000,
-                             totalCost: 7.86, costCoverage: .estimate)
+                             totalCost: 7.86, costCoverage: CostCoverage(estimated: true, unknown: true))
+        let providers = [
+            DailyTrendStack.ProviderSeries(id: "claude_code", name: "Claude Code", days: [day], reportsCost: true),
+            DailyTrendStack.ProviderSeries(id: "antigravity", name: "Antigravity", days: [day], reportsCost: true),
+        ]
+        let history = ledger(months: ["2026-07"])
+        let july = try XCTUnwrap(history.tokensByDay.keys.sorted().first)
         for lang in AppLanguage.allCases {
             let l = L(lang)
-            let detail = try XCTUnwrap(DayDetail.make(day: day.date, series: [day], monthSeries: [day], providers: [],
-                                                      history: UsageLedger(), showsCost: true, l: l))
-            let card = DayDetailCard(detail: detail, l: l, onClose: {})
-            let size = NSHostingController(rootView: card)
-                .sizeThatFits(in: CGSize(width: PopoverMetrics.contentWidth, height: 1_000))
-            XCTAssertLessThanOrEqual(size.width, PopoverMetrics.contentWidth,
-                                     "\(lang.rawValue) card is wider than the popover content")
+            let full = try XCTUnwrap(DayDetail.make(day: day.date, series: [day], monthSeries: [day],
+                                                    providers: providers, history: UsageLedger(),
+                                                    showsCost: true, l: l))
+            XCTAssertEqual(full.providers.count, 2)
+            let totalsOnly = try XCTUnwrap(DayDetail.make(day: july, series: [], monthSeries: [], providers: [],
+                                                          history: history, showsCost: true, l: l))
+            XCTAssertTrue(totalsOnly.totalsOnly)
+            for detail in [full, totalsOnly] {
+                let card = DayDetailCard(detail: detail, providerOrder: ["claude_code", "antigravity"], l: l, onClose: {})
+                let size = NSHostingController(rootView: card)
+                    .sizeThatFits(in: CGSize(width: PopoverMetrics.contentWidth, height: 1_000))
+                XCTAssertLessThanOrEqual(size.width, PopoverMetrics.contentWidth,
+                                         "\(lang.rawValue) card (totalsOnly=\(detail.totalsOnly)) is wider than the popover")
+                XCTAssertGreaterThan(size.height, 0)
+            }
         }
+    }
+
+    /// A recorded day with no usage (an empty bar in the window) opens a plain zero record: no
+    /// token-type line of zeros, no provider rows, and not the "only a total" note.
+    func testZeroUsageDayOpensAPlainZeroRecord() throws {
+        let empty = usage("2026-08-20", 0)
+        let detail = try XCTUnwrap(DayDetail.make(day: empty.date, series: [empty], monthSeries: [empty],
+                                                  providers: [], history: UsageLedger(), showsCost: false, l: L(.en)))
+        XCTAssertEqual(detail.tokens, TokenFormatter.compact(0))
+        XCTAssertEqual(detail.tokenTypes, [])
+        XCTAssertEqual(detail.providers, [])
+        XCTAssertFalse(detail.totalsOnly)
     }
 
     /// Opening the popover again starts without a day card, like the rest of the screen state.

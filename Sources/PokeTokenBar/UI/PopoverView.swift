@@ -239,6 +239,7 @@ struct PopoverView: View {
                           series: store.dailyTrendTotals,
                           heatmapSeries: store.monthDailyTotals,
                           providers: store.trendProviders,
+                          monthProviders: store.trendProviders(for: .month),
                           providerOrder: store.registeredProviderIDs,
                           history: store.dailyLedger,
                           showsCost: store.showsCost,
@@ -1468,12 +1469,14 @@ struct MonthDailyTrend: View {
 
     /// 주말 칼럼에 짧은 밑줄. **전체 높이 음영으로 하면 안 된다** — 다크 배경에서 그 음영이
     /// 막대로 읽혀 주말이 큰 사용량인 것처럼 보인다(후보 B 를 렌더해서 확인하고 버렸다).
+    /// The clicked day's column gets an accent tick in the same row, so the open day stays marked
+    /// even while the pointer lights up another bar (the bar highlight itself is shared with hover).
     private func weekendTickRow(_ columns: [DailyTrendColumn]) -> some View {
         HStack(spacing: DailyTrendMetrics.spacing) {
             ForEach(columns) { column in
                 Rectangle()
-                    .fill(DailyTrendMetrics.showsWeekendTick(column)
-                          ? Color.secondary.opacity(0.5) : Color.clear)
+                    .fill(selectedDay?.wrappedValue == column.date ? Color.accentColor
+                          : DailyTrendMetrics.showsWeekendTick(column) ? Color.secondary.opacity(0.5) : Color.clear)
                     .frame(height: DailyTrendMetrics.tickHeight)
                     .frame(maxWidth: .infinity)
             }
