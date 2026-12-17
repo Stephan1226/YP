@@ -35,9 +35,15 @@ PR 을 올리기 전에 아래를 **실제로 실행하고 결과를 PR 본문 `
 ## 2. 업스트림 PR 흡수
 
 - **업스트림 PR 하나 = YP PR 하나.** 여러 개를 묶지 않는다 (되돌리기·리뷰 단위 유지).
-- 가져오기: `git fetch upstream pull/<N>/head:upstream-pr-<N>` → `main` 에서 새 브랜치 → cherry-pick.
-- PR 제목은 원 제목을 유지하고, 본문에 `Upstream: chattymin/PokeTokenBar#<N>` 과 원작자를 적는다.
-- 커밋에 원작자를 `Co-authored-by: <이름> <GitHub noreply 이메일>` 로 남긴다 (MIT 귀속 + 릴리스 Contributors 근거).
+- 가져오기: `git fetch upstream pull/<N>/head:upstream-pr-<N>` → `main` 에서 새 브랜치 →
+  `git cherry-pick $(git merge-base upstream/main upstream-pr-<N>)..upstream-pr-<N>` (PR 의 전체 커밋 범위.
+  PR 안에 merge 커밋이 있으면 건너뛰거나 `-m 1`). cherry-pick 은 원작자를 author 로 보존한다.
+- 우리 쪽 적응(브랜드 문자열 → `AppBrand`, 충돌 해결)은 원작자 커밋을 고치지 말고 **별도 커밋**으로 얹는다.
+- PR 제목은 원 제목을 유지하되, 영어 Conventional Commits 형식이 아니면 그 형식으로 고친다(CLAUDE.md 우선).
+  본문에 `Upstream: chattymin/PokeTokenBar#<N>` 과 원작자를 적는다.
+- 스쿼시 머지는 author 를 머지한 사람으로 바꾸므로, 스쿼시 커밋 메시지에 원작자를
+  `Co-authored-by: <login> <<id>+<login>@users.noreply.github.com>` 로 남긴다
+  (`gh api users/<login> --jq .id` 로 id 확인). 릴리스 노트 Contributors 의 근거가 된다.
 - 우선순위: 사용자 체감 결함·새 모델 대응(가격·한도) > 버그 수정 > 기능. 브랜드 문자열이 섞여 오면
   `AppBrand` 참조로 바꾼다.
 
@@ -60,11 +66,14 @@ PR 을 올리기 전에 아래를 **실제로 실행하고 결과를 PR 본문 `
 - **머지는 만장일치 `approve` 일 때만.** 하나라도 `block` 이면 고치고 3 에이전트를 다시 돌린다.
 - **채널은 다수결, 동률·불확실이면 `beta`.** 다음 중 하나라도 해당하면 투표와 무관하게 `beta`:
   세이브·설정 이전, 번들 ID·서명·로그인 항목·업데이트 경로 변경, 새 외부 API 의존, 사용량 집계 로직 변경.
-- 판정 결과(각 에이전트의 merge/channel 과 근거 한 줄)를 PR 코멘트로 남긴 뒤 머지한다.
+- 머지를 수행하는 에이전트가 판정 결과(관점 / merge / channel / 핵심 근거 한 줄 표)를 PR 코멘트로 남긴 뒤 머지한다.
+- `approve` 에 딸린 비차단 제안은 반영해도 되며, 반영 후 재리뷰는 `block` 이 있었을 때만 필수다.
 
 ## 4. 베타와 정식 배포
 
-- 베타: 태그 `vX.Y.Z-beta.N`, GitHub **prerelease** 로 올린다. 업데이트 확인은 `releases/latest` 를 보고
+- 베타: 태그 `vX.Y.Z-beta.N`, GitHub **prerelease** 로 올린다. `release.sh` 는 베타를 지원하지 않으므로(버전 형식에서
+  거부) 수동으로 한다: `./scripts/build-app.sh` → `ditto -c -k --keepParent build/YP.app build/YP.zip` →
+  `gh release create vX.Y.Z-beta.N build/YP.zip --repo Stephan1226/YP --prerelease --title "YP vX.Y.Z-beta.N" --notes-file <notes>`. 업데이트 확인은 `releases/latest` 를 보고
   `normalizedReleaseVersion` 이 prerelease 태그를 거부하므로 정식 사용자에게는 알림이 가지 않는다.
   brew cask 는 갱신하지 않는다.
 - 정식: `release.sh` 절차 (`release-workflow.md`). 베타로 나갔던 변경은 문제 리포트가 없을 때 정식에 포함한다.
