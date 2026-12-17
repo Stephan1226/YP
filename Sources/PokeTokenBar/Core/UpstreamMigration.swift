@@ -13,29 +13,50 @@ enum UpstreamMigration {
     /// YP's releases, which share the numbering space.
     static let excludedDefaultsKeys: Set<String> = [UpdateChecker.skippedVersionKey]
 
-    /// Copies the newest legacy state folder into `<base>/YP` when YP has no state yet.
-    /// Returns the folder that was copied, if any.
+    /// The file that means "YP already has its own progress". The folder alone is not enough:
+    /// `swift test`/`swift run` and lazy caches (sprites, name tables) create `YP/` with caches only,
+    /// and treating that as migrated silently dropped the maintainer's Pokédex.
+    static let stateMarkerFileName = "companion-state.json"
+
+    /// Copies the newest legacy state folder into `<base>/YP` unless YP already has its own save.
+    /// A missing YP folder is copied whole; a cache-only one receives the legacy items it lacks,
+    /// keeping whatever is already there. Returns the folder that was copied from, if any.
     @discardableResult
     static func copyStateFolderIfNeeded(
         applicationSupport base: URL,
         fileManager fm: FileManager = .default
     ) -> URL? {
         let target = base.appendingPathComponent(AppBrand.stateFolderName)
-        guard !fm.fileExists(atPath: target.path) else { return nil }
+        guard !fm.fileExists(atPath: target.appendingPathComponent(stateMarkerFileName).path) else { return nil }
         for name in legacyStateFolderNames {
             let source = base.appendingPathComponent(name)
             var isDirectory: ObjCBool = false
             guard fm.fileExists(atPath: source.path, isDirectory: &isDirectory), isDirectory.boolValue else { continue }
-            do {
-                try fm.copyItem(at: source, to: target)
-                return source
-            } catch {
-                // Remove a partial copy so YP starts clean instead of half-migrated. The stores create a
-                // fresh YP folder later in this launch, so the import is not retried: keep the reason.
-                try? fm.removeItem(at: target)
-                AppLog.write("migration: copying \(name) failed: \(error.localizedDescription)")
-                return nil
+            guard fm.fileExists(atPath: target.path) else {
+                do {
+                    try fm.copyItem(at: source, to: target)
+                    return source
+                } catch {
+                    // Remove a partial copy so YP starts clean instead of half-migrated.
+                    try? fm.removeItem(at: target)
+                    AppLog.write("migration: copying \(name) failed: \(error.localizedDescription)")
+                    return nil
+                }
             }
+            let items = (try? fm.contentsOfDirectory(atPath: source.path)) ?? []
+            var failed: [String] = []
+            for item in items where !fm.fileExists(atPath: target.appendingPathComponent(item).path) {
+                do {
+                    try fm.copyItem(at: source.appendingPathComponent(item), to: target.appendingPathComponent(item))
+                } catch {
+                    try? fm.removeItem(at: target.appendingPathComponent(item))
+                    failed.append(item)
+                }
+            }
+            if !failed.isEmpty {
+                AppLog.write("migration: could not copy \(failed.joined(separator: ", ")) from \(name)")
+            }
+            return source
         }
         return nil
     }

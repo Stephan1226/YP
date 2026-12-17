@@ -1312,6 +1312,15 @@ read_when:
   **스윕:** `CompanionStore` 의 나머지(`claimedTodayTokensByProvider` 키)는 딕셔너리 키라 유일하다. 세이브
   밖의 사용처(로그 스캔·PokéAPI 스탯)는 이 입력 경로가 아니라 범위 밖.
 
+- **이전 완료 판정은 폴더 존재가 아니라 세이브 파일(`companion-state.json`)로 한다.** YP 리브랜드의 첫 실행
+  가져오기(`UpstreamMigration`)가 처음엔 "`YP/` 폴더가 있으면 이미 이전됨"으로 봤다. 그런데 `swift test`·
+  `swift run`·지연 캐시(스프라이트·이름 테이블)가 캐시만 든 `YP/` 를 먼저 만든다 → 유지보수자 Mac 에서
+  PokeTokenBar 도감이 조용히 안 넘어올 뻔했다(리뷰 에이전트가 실기 재현). 왜 못 걸렀나: 테스트가 "빈 상태"와
+  "완전한 YP 세이브" 두 극단만 다뤘고, 캐시만 있는 중간 상태가 없었다. → 세이브 파일이 없으면 캐시만 있는
+  폴더에도 없는 항목만 복사한다(기존 파일 유지). 회귀 가드:
+  `UpstreamMigrationTests.testCacheOnlyYPFolderStillImportsTheSaveAndKeepsItsCaches`(폴더 판정으로 되돌리면 실패 확인).
+  근본 원인인 "테스트가 실제 `~/Library/Application Support` 에 쓰는 것"은 별도 부류로 추적한다.
+
 ## 렌더 기하 (스프라이트·이미지)
 
 - **`.resizable()` + `.frame(w:h:)` 는 "맞춤"이 아니라 "늘여 채움"이다.** 대조 없이 정사각 프레임에 넣으면

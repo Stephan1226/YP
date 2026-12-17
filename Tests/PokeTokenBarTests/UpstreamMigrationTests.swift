@@ -16,13 +16,13 @@ final class UpstreamMigrationTests: XCTestCase {
         try? fm.removeItem(at: base)
     }
 
-    private func makeFolder(_ name: String, file: String = "companion.json", contents: String) throws {
+    private func makeFolder(_ name: String, file: String = UpstreamMigration.stateMarkerFileName, contents: String) throws {
         let dir = base.appendingPathComponent(name)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         try contents.write(to: dir.appendingPathComponent(file), atomically: true, encoding: .utf8)
     }
 
-    private func read(_ folder: String, _ file: String = "companion.json") -> String? {
+    private func read(_ folder: String, _ file: String = UpstreamMigration.stateMarkerFileName) -> String? {
         try? String(contentsOf: base.appendingPathComponent(folder).appendingPathComponent(file), encoding: .utf8)
     }
 
@@ -39,6 +39,21 @@ final class UpstreamMigrationTests: XCTestCase {
         try makeFolder("YP", contents: "yp")
         XCTAssertNil(UpstreamMigration.copyStateFolderIfNeeded(applicationSupport: base, fileManager: fm))
         XCTAssertEqual(read("YP"), "yp")
+    }
+
+    /// `swift test`/`swift run` and lazy caches create `YP/` with caches only. That must not count
+    /// as "already migrated" — it silently dropped the maintainer's progress before this fix.
+    func testCacheOnlyYPFolderStillImportsTheSaveAndKeepsItsCaches() throws {
+        try makeFolder("PokeTokenBar", contents: "upstream")
+        try "upstream-sprite".write(to: base.appendingPathComponent("PokeTokenBar/sprites.bin"),
+                                    atomically: true, encoding: .utf8)
+        try makeFolder("YP", file: "sprites.bin", contents: "yp-sprite")
+
+        let source = UpstreamMigration.copyStateFolderIfNeeded(applicationSupport: base, fileManager: fm)
+        XCTAssertEqual(source?.lastPathComponent, "PokeTokenBar")
+        XCTAssertEqual(read("YP"), "upstream", "the save is imported into the cache-only folder")
+        XCTAssertEqual(read("YP", "sprites.bin"), "yp-sprite", "existing YP files are kept")
+        XCTAssertEqual(read("PokeTokenBar"), "upstream")
     }
 
     func testPrefersPokeTokenBarOverTheOlderTokenMacFolder() throws {
