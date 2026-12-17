@@ -1,10 +1,15 @@
 #!/bin/bash
-# PokeTokenBar.app 번들 조립 + /Applications 설치
+# YP.app 번들 조립 + /Applications 설치
+# YP 는 PokeTokenBar 포크다. SwiftPM 제품명(PRODUCT)은 업스트림 cherry-pick 을 위해 그대로 두고,
+# 사용자에게 보이는 번들·실행 파일 이름(APP_NAME)과 번들 ID 만 YP 로 바꾼다 (Core/AppBrand.swift 와 일치).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="2.5.7"
-APP_NAME="PokeTokenBar"
+PRODUCT="PokeTokenBar"
+APP_NAME="YP"
+BUNDLE_ID="io.github.stephan1226.yp"
+URL_SCHEME="ypbooster"
 BUILD_DIR="build"
 APP="$BUILD_DIR/$APP_NAME.app"
 
@@ -20,7 +25,7 @@ SLICES=()
 for arch in "${ARCHS[@]}"; do
     echo "==> swift build -c release --arch $arch"
     swift build -c release --arch "$arch"
-    SLICES+=("$(swift build -c release --arch "$arch" --show-bin-path)/$APP_NAME")
+    SLICES+=("$(swift build -c release --arch "$arch" --show-bin-path)/$PRODUCT")
 done
 
 echo "==> $APP 조립"
@@ -38,8 +43,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>io.github.chattymin.poketokenbar</string>
+    <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
     <key>CFBundleName</key><string>$APP_NAME</string>
+    <key>CFBundleDisplayName</key><string>$APP_NAME</string>
     <key>CFBundleExecutable</key><string>$APP_NAME</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
@@ -51,8 +57,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
-            <key>CFBundleURLName</key><string>io.github.chattymin.poketokenbar.agent</string>
-            <key>CFBundleURLSchemes</key><array><string>poketokenbar</string></array>
+            <key>CFBundleURLName</key><string>$BUNDLE_ID.agent</string>
+            <key>CFBundleURLSchemes</key><array><string>$URL_SCHEME</string></array>
         </dict>
     </array>
 </dict>
@@ -85,7 +91,7 @@ cat > "$APP/Contents/Library/LaunchAgents/io.github.chattymin.poketokenbar.login
 AGENT
 
 echo "==> codesign"
-SIGN_IDENTITY="${CODESIGN_IDENTITY:-PokeTokenBar Local}"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-YP Local}"
 # 안정적 Keychain ACL 을 위해서는 인증서 존재가 아니라 유효한 codesigning identity 가 필요하다.
 if security find-identity -v -p codesigning | grep -F "\"$SIGN_IDENTITY\"" >/dev/null; then
     # 안정적 자체 서명 신원 → 재빌드해도 Keychain "항상 허용" 유지

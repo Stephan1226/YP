@@ -23,6 +23,6 @@ When there are none, write exactly: No external contributors in this release. --
 
 ---
 
-**Install:** `brew install --cask chattymin/tap/poke-token-bar` — or download `PokeTokenBar.zip` below.
+**Install:** `brew install --cask stephan1226/tap/yp` — or download `YP.zip` below.
 
-**Upgrade:** `brew upgrade --cask poke-token-bar`
+**Upgrade:** `brew upgrade --cask yp`

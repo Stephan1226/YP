@@ -12,9 +12,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REPO="chattymin/PokeTokenBar"
-TAP_REPO="chattymin/homebrew-tap"
-CASK_PATH="Casks/poke-token-bar.rb"
+REPO="Stephan1226/YP"
+TAP_REPO="Stephan1226/homebrew-tap"
+CASK_NAME="yp"
+CASK_PATH="Casks/$CASK_NAME.rb"
+# 탭에 cask 가 아직 없으면(첫 릴리스) 이 템플릿으로 만든다.
+CASK_TEMPLATE="packaging/homebrew/$CASK_NAME.rb"
+APP_NAME="YP"
 
 # ── 문서 일관성 검토 (배포 전 항상 실행) ───────────────────────────────────
 # 기계적으로 잡을 수 있는 것만 자동 경고. 내용(기능 설명) 변경 여부는 사람이 체크리스트로 판단.
@@ -86,7 +90,7 @@ VERSION="${1:?사용: release.sh <version>  (예: 2.1.1)}"
 PREV=$(grep -oE 'VERSION="[0-9.]+"' scripts/build-app.sh | grep -oE '[0-9.]+')
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 [[ "$BRANCH" == "main" ]] || { echo "✗ main 브랜치에서 실행하세요 (현재: $BRANCH) — 커밋/push 대상 일치 보장"; exit 1; }
-echo "=== PokeTokenBar 릴리스 $PREV → $VERSION ==="
+echo "=== $APP_NAME 릴리스 $PREV → $VERSION ==="
 
 # Fail before tests, version changes, local installation, or publication.
 NOTES_FILE="${PTB_NOTES_FILE:-}"
@@ -111,14 +115,19 @@ echo "▶ 코드서명 신원 게이트 (배포 전 — ad-hoc 릴리스 차단�
 # 릴리스가 ad-hoc(빌드마다 cdhash 변경) 또는 다른 인증서로 나가면, 기존 사용자의 Keychain "항상 허용"이
 # 앱의 지정요구(DR: identifier + certificate leaf)와 안 맞아 매 업그레이드마다 깨진다 → Claude 한도 조회 시
 # macOS 키체인 접근 다이얼로그가 재프롬프트된다. 안정적 자체서명 신원(고정 leaf)으로만 배포되게 강제한다.
-SIGN_IDENTITY="${CODESIGN_IDENTITY:-PokeTokenBar Local}"
-# "PokeTokenBar Local" leaf SHA-1 — 설치본 DR 의 certificate leaf pin. 인증서를 재생성/교체하면 갱신 필요.
-EXPECTED_LEAF="507F814330C727B38AC9A987ECBA929721C52C62"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-YP Local}"
+# "YP Local" leaf SHA-1 — 설치본 DR 의 certificate leaf pin. 인증서를 재생성/교체하면 갱신 필요.
+# 비어 있으면 아직 고정 전 — ./scripts/create-signing-cert.sh 로 만든 leaf 를 넣기 전엔 배포하지 않는다.
+EXPECTED_LEAF=""
 LEAF=$(security find-identity -v -p codesigning | awk -v id="\"$SIGN_IDENTITY\"" '$0 ~ id {print $2; exit}')
 if [[ -z "$LEAF" ]]; then
   echo "✗ 유효 codesigning identity '$SIGN_IDENTITY' 없음(미설치·만료 포함)."
   echo "  이대로면 build-app.sh 가 ad-hoc 서명 → 이 릴리스로 올린 사용자 전원이 Keychain 을 재승인해야 한다."
   echo "  복구: ./scripts/create-signing-cert.sh 실행 → 새 leaf 로 이 스크립트의 EXPECTED_LEAF 갱신 → 재실행."
+  exit 1
+fi
+if [[ -z "$EXPECTED_LEAF" ]]; then
+  echo "✗ EXPECTED_LEAF 미고정 — 첫 릴리스 전에 이 스크립트의 EXPECTED_LEAF 를 $LEAF 로 고정하고 커밋하세요."
   exit 1
 fi
 if [[ "$LEAF" != "$EXPECTED_LEAF" ]]; then
@@ -135,13 +144,13 @@ perl -pi -e "s/VERSION=\"[0-9.]+\"/VERSION=\"$VERSION\"/" scripts/build-app.sh
 
 echo "▶ 4/8 빌드 + zip (push 전 검증 — 실패해도 범프 미커밋이라 origin/main 무손상)"
 ./scripts/build-app.sh >/dev/null
-rm -f build/PokeTokenBar.zip
-ditto -c -k --keepParent build/PokeTokenBar.app build/PokeTokenBar.zip
-BUILT=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/PokeTokenBar.app/Contents/Info.plist)
+rm -f "build/$APP_NAME.zip"
+ditto -c -k --keepParent "build/$APP_NAME.app" "build/$APP_NAME.zip"
+BUILT=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "build/$APP_NAME.app/Contents/Info.plist")
 [[ "$BUILT" == "$VERSION" ]] || { echo "✗ 빌드 버전 불일치: $BUILT (수동 복구: git checkout scripts/build-app.sh)"; exit 1; }
 # v2.5.4 는 arm64 단일 바이너리로 나가 Intel 에서 "bad CPU type" 으로 실행 불가였다(#358).
-lipo build/PokeTokenBar.app/Contents/MacOS/PokeTokenBar -verify_arch arm64 x86_64 \
-  || { echo "✗ universal 바이너리 아님: $(lipo -archs build/PokeTokenBar.app/Contents/MacOS/PokeTokenBar) (arm64 + x86_64 필요)"; exit 1; }
+lipo "build/$APP_NAME.app/Contents/MacOS/$APP_NAME" -verify_arch arm64 x86_64 \
+  || { echo "✗ universal 바이너리 아님: $(lipo -archs "build/$APP_NAME.app/Contents/MacOS/$APP_NAME") (arm64 + x86_64 필요)"; exit 1; }
 
 echo "▶ 5/8 커밋 + push (빌드 성공 후)"
 git add scripts/build-app.sh
@@ -149,20 +158,26 @@ git commit -q -m "$COMMIT_MESSAGE"
 git push -q origin main
 
 echo "▶ 6/8 GitHub Release v$VERSION"
-gh release create "v$VERSION" build/PokeTokenBar.zip --repo "$REPO" \
-  --title "PokeTokenBar v$VERSION" --target main --notes-file "$NOTES_FILE"
+gh release create "v$VERSION" "build/$APP_NAME.zip" --repo "$REPO" \
+  --title "$APP_NAME v$VERSION" --target main --notes-file "$NOTES_FILE"
 
 echo "▶ 7/8 Homebrew cask $VERSION"
 TMP_CASK=$(mktemp)
-gh api "repos/$TAP_REPO/contents/$CASK_PATH" --jq '.content' | base64 -d \
-  | perl -pe "s/version \"[0-9.]+\"/version \"$VERSION\"/" > "$TMP_CASK"
-SHA=$(gh api "repos/$TAP_REPO/contents/$CASK_PATH" --jq '.sha')
+SHA_ARGS=()
+if SHA=$(gh api "repos/$TAP_REPO/contents/$CASK_PATH" --jq '.sha' 2>/dev/null); then
+  gh api "repos/$TAP_REPO/contents/$CASK_PATH" --jq '.content' | base64 -d > "$TMP_CASK"
+  SHA_ARGS=(-f sha="$SHA")
+else
+  echo "  (탭에 $CASK_PATH 없음 — $CASK_TEMPLATE 로 새로 생성)"
+  cp "$CASK_TEMPLATE" "$TMP_CASK"
+fi
+perl -pi -e "s/version \"[0-9.]+\"/version \"$VERSION\"/" "$TMP_CASK"
 gh api -X PUT "repos/$TAP_REPO/contents/$CASK_PATH" \
-  -f message="cask: poke-token-bar $VERSION" \
-  -f content="$(base64 -i "$TMP_CASK")" -f sha="$SHA" --jq '.commit.html_url'
+  -f message="cask: $CASK_NAME $VERSION" \
+  -f content="$(base64 -i "$TMP_CASK")" ${SHA_ARGS[@]+"${SHA_ARGS[@]}"} --jq '.commit.html_url'
 rm -f "$TMP_CASK"
 
 echo "▶ 8/8 GitHub Pages 재빌드(랜딩 동적 배지 갱신 유도)"
 gh api -X POST "repos/$REPO/pages/builds" >/dev/null 2>&1 || true
 
-echo "✓ v$VERSION 배포 완료. 검증: brew upgrade --cask poke-token-bar"
+echo "✓ v$VERSION 배포 완료. 검증: brew upgrade --cask $CASK_NAME"

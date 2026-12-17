@@ -165,12 +165,12 @@ struct SettingsView: View {
         HStack(spacing: 5) {
             Text("v\(Self.appVersion)")
             Text("·")
-            footerLink("GitHub", "https://github.com/chattymin/PokeTokenBar")
+            footerLink("GitHub", AppBrand.repoURL)
             Text("·")
-            footerLink(l.website, "https://chattymin.github.io/PokeTokenBar/")
+            footerLink(l.website, AppBrand.websiteURL)
             Text("·")
-            // 개발자 후원 — 기능 잠금·너지 없는 푸터 링크
-            footerLink("♥ " + l.sponsor, "https://github.com/sponsors/chattymin")
+            // MIT attribution: YP is a fork. No sponsor link — the fork stays non-commercial.
+            footerLink(l.basedOnUpstream, "https://github.com/chattymin/PokeTokenBar")
             Spacer()
         }
         .font(.caption2)
